@@ -20,16 +20,21 @@
       <button class="glassbtn" id="btn-me" aria-label="帳號與設定"></button>
       <div class="col" style="gap:2px;min-width:0"><h1>今天</h1><span class="sub" id="td-sub"></span></div>
     </div>
-    <button class="iconbtn" id="btn-refresh" aria-label="重新整理"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
+    <span class="row" style="gap:8px"><button class="iconbtn" id="btn-search" aria-label="搜尋全部"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="iconbtn" id="btn-refresh" aria-label="重新整理"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button></span>
   </div>
+  <div class="card nb-week" id="td-week"></div>
   <div class="chips" id="td-filt"></div>
   <div id="td-list" class="col" style="gap:10px"></div>
 </section>
 
 <!-- 行事曆 -->
 <section class="view" id="v-cal" aria-label="行事曆">
-  <div class="row"><h1>行事曆</h1><button class="iconbtn nb-add" data-add="events" aria-label="新增行程"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-  <div class="card col" style="gap:10px">
+  <div class="row"><h1 id="cal-h">行事曆</h1><button class="iconbtn nb-add" id="cal-add" data-add="events" aria-label="新增"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))" id="cal-seg">
+    <button class="on" data-k="month">月曆</button><button data-k="tt">課表</button>
+  </div>
+  <div id="tt-box" class="col" style="gap:14px;display:none"></div>
+  <div class="card col" style="gap:10px" id="m-card">
     <div class="row"><button class="small" id="m-prev" aria-label="上個月">‹</button><b id="m-title" style="font-size:17px"></b><button class="small" id="m-next" aria-label="下個月">›</button></div>
     <div class="cal c7" id="m-grid"></div>
   </div>
@@ -57,8 +62,9 @@
 
 <!-- 工具箱 -->
 <section class="view" id="v-tools" aria-label="工具箱">
-  <div class="row"><h1>工具箱</h1><button class="iconbtn nb-add" data-add="tools" aria-label="新增工具"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-  <div id="tl-list" class="list"></div>
+  <div class="row"><h1>工具箱</h1><span class="row" style="gap:8px"><button class="small" id="tl-edit" data-nglass>編輯</button><button class="iconbtn nb-add" data-add="tools" aria-label="新增捷徑"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span></div>
+  <span class="note" id="tl-hint" style="padding:0 4px">點一下直接打開。按「編輯」可以修改、刪除或新增捷徑。</span>
+  <div id="tl-list" class="nb-grid"></div>
 </section>
 
 <nav class="tabbar t5" id="tabbar" aria-label="主選單">

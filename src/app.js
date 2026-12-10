@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -85,9 +85,12 @@ const TYPES = {'作業': '#479ffa', '考試': '#ff7a6b', '課程': '#4ebe96', '�
 const col = t => TYPES[t] || TYPES['其他'];
 const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
 const uid = () => 'a-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-let S = {events: [], todos: [], notes: [], tools: []}, sel = today(), month = parse(today()), tf = '全部', nf = '全部', tk = 'open', ME = null, loading = false;
+let S = {events: [], todos: [], notes: [], classes: [], tools: []}, calMode = 'month', tlEdit = false, sel = today(), month = parse(today()), tf = '全部', nf = '全部', tk = 'open', ME = null, loading = false;
 month.setDate(1);
-const norm = d => ({events: (d && d.events) || [], todos: (d && d.todos) || [], notes: (d && d.notes) || [], tools: (d && d.tools) || []});
+const norm = d => ({events: (d && d.events) || [], todos: (d && d.todos) || [], notes: (d && d.notes) || [], classes: (d && d.classes) || [], tools: (d && d.tools) || []});
+const DAYN = ['', '週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+const dowOf = d => d.getDay() || 7;
+const byStart = (a, b) => (a.start || '').localeCompare(b.start || '');
 
 // ---------- 畫面 ----------
 const cdText = d => d === 0 ? '今天' : d === 1 ? '明天' : d < 0 ? '已過 ' + (-d) + ' 天' : '剩 ' + d + ' 天';
@@ -134,7 +137,10 @@ function rToday() {
   const over = S.events.filter(e => ok(e) && !e.done && diff(e.date) < 0).sort(byDate);
   const up = S.events.filter(e => ok(e) && diff(e.date) >= 0 && diff(e.date) <= 21).sort(byDate);
   const td = S.todos.filter(t => !t.done).sort(todoSort).slice(0, 5);
+  rWeek();
   let h = '';
+  const cls = S.classes.filter(c => c.day === dowOf(d)).sort(byStart);
+  if (cls.length) h += `<span class="sec">今天的課（${cls.length}）</span><div class="list">${cls.map(classRow).join('')}</div>`;
   if (td.length) h += `<span class="sec">待辦（${S.todos.filter(t => !t.done).length}）</span><div class="list">${td.map(todoRow).join('')}</div>`;
   if (over.length) h += '<span class="sec">逾期未完成</span><div class="list">' + over.map(e => evRow(e)).join('') + '</div>';
   h += '<span class="sec">接下來三週</span>';
@@ -143,7 +149,29 @@ function rToday() {
   if (ns.length) h += '<span class="sec">最近的筆記</span><div class="list">' + ns.map(noteRow).join('') + '</div>';
   $('#td-list').innerHTML = h;
 }
+function rWeek() {   // 本週時間軸：今天起 7 天，每天幾件事
+  const map = {}; S.events.forEach(e => { if (!e.done) (map[e.date] = map[e.date] || []).push(e); });
+  S.todos.forEach(t => { if (!t.done && t.due && !/^ev-/.test(t.id)) (map[t.due] = map[t.due] || []).push({type: '其他'}); });
+  let h = '';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i); const k = iso(d), es = map[k] || [], nc = S.classes.filter(c => c.day === dowOf(d)).length;
+    h += `<button class="nb-wd ${i === 0 ? 'now' : ''}" data-wday="${k}"><span class="w">${i === 0 ? '今天' : '週' + WK[d.getDay()]}</span><b>${d.getDate()}</b><span class="nb-dots">${es.slice(0, 3).map(e => `<i style="background:${col(e.type)}"></i>`).join('')}</span><span class="c">${es.length ? es.length + ' 件' : nc ? nc + ' 堂課' : ''}</span></button>`;
+  }
+  $('#td-week').innerHTML = h;
+}
+const classRow = c => `<div class="item nb-cls" data-cls="${esc(c.id)}"><div class="nb-dt"><b style="font-size:16px;letter-spacing:-.02em">${esc(c.start || '')}</b><span>${esc(c.end || '')}</span></div><div class="col" style="gap:3px;min-width:0"><b class="nb-ti">${esc(c.name || '（未命名）')}</b><div class="nb-meta">${c.room ? `<span>${esc(c.room)}</span>` : ''}${c.teacher ? `<span>${esc(c.teacher)}</span>` : ''}</div></div></div>`;
+function rTT() {
+  const days = [1, 2, 3, 4, 5, 6, 7].filter(n => n <= 5 || S.classes.some(c => c.day === n)), td = dowOf(new Date());
+  $('#tt-box').innerHTML = S.classes.length ? days.map(n => { const cs = S.classes.filter(c => c.day === n).sort(byStart);
+    return `<span class="sec" ${n === td ? 'style="color:var(--acc)"' : ''}>${DAYN[n]}${n === td ? '（今天）' : ''}</span>${cs.length ? `<div class="list">${cs.map(classRow).join('')}</div>` : '<span class="note" style="padding:0 4px">沒有課</span>'}`; }).join('')
+    : empty('還沒有課表', '跟 Claude 說「幫我把這學期課表記進記事本」，或按右上角 ＋ 自己加。');
+}
 function rCal() {
+  $$('#cal-seg button').forEach(b => b.classList.toggle('on', b.dataset.k === calMode));
+  const tt = calMode === 'tt';
+  $('#tt-box').style.display = tt ? '' : 'none'; $('#m-card').style.display = tt ? 'none' : ''; $('#day-title').style.display = tt ? 'none' : ''; $('#day-list').style.display = tt ? 'none' : '';
+  $('#cal-add').dataset.add = tt ? 'classes' : 'events';
+  if (tt) { rTT(); return; }
   const y = month.getFullYear(), m = month.getMonth(); $('#m-title').textContent = `${y} 年 ${m + 1} 月`;
   const start = new Date(y, m, 1 - new Date(y, m, 1).getDay()), map = {};
   S.events.forEach(e => { (map[e.date] = map[e.date] || []).push(e); });
@@ -170,10 +198,15 @@ function rNotes() {
     .sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
   $('#no-list').innerHTML = ns.length ? ns.map(noteRow).join('') : empty(q ? '找不到符合的筆記' : '還沒有筆記', '按右上角 ＋ 新增，或請 Claude 寫進來。');
 }
+const ICOL = ['#479ffa', '#ff7a6b', '#4ebe96', '#ffa16c', '#e0a93a', '#f08aa0', '#8ea6e6', '#5ac8d8'];
+const icol = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ICOL[h % ICOL.length]; };
 function rTools() {
+  $('#tl-edit').textContent = tlEdit ? '完成' : '編輯';
+  $('#tl-hint').textContent = tlEdit ? '點一下修改或刪除。' : '點一下直接打開。按「編輯」可以修改、刪除或新增捷徑。';
   const ts = [...S.tools].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  $('#tl-list').innerHTML = ts.length ? ts.map(t => { const u = safeUrl(t.url); return `<div class="item nb-tool"><div class="nb-ico">${esc((t.name || '?').slice(0, 1))}</div><div class="col" style="gap:2px;min-width:0"><b>${esc(t.name)}</b><span class="lbl">${esc(t.desc || '')}</span></div><div class="row" style="gap:6px">${u ? `<a class="small pri nb-a" href="${esc(u)}" target="_blank" rel="noopener">開啟</a>` : ''}<button class="small" data-tool="${esc(t.id)}" aria-label="編輯">編輯</button></div></div>`; }).join('')
-    : empty('工具箱是空的', 'Claude 幫你做的小工具都可以收在這裡。');
+  $('#tl-list').innerHTML = ts.length ? ts.map(t => { const u = safeUrl(t.url), c = icol(t.name), inner = `<span class="nb-ico" style="color:${c};background:color-mix(in srgb,${c} 16%,transparent)">${esc((t.name || '?').slice(0, 1))}</span><span class="nm">${esc(t.name)}</span>`;
+    return tlEdit || !u ? `<button class="nb-sc ${tlEdit ? 'ed' : ''}" data-tool="${esc(t.id)}">${inner}</button>` : `<a class="nb-sc" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`; }).join('')
+    : `<div style="grid-column:1/-1">${empty('還沒有捷徑', '按右上角 ＋ 加入常用的網站，例如玩課雲、學校信箱、選課系統。')}</div>`;
 }
 function render() {
   if (current === 'today') rToday(); else if (current === 'cal') rCal(); else if (current === 'todo') rTodo(); else if (current === 'notes') rNotes(); else if (current === 'tools') rTools();
@@ -184,16 +217,18 @@ const F = {
   events: [['title', '標題', 'text'], ['date', '日期', 'date'], ['time', '時間', 'time'], ['type', '類型', 'select', Object.keys(TYPES)], ['course', '課程／分類', 'text'], ['link', '連結', 'url'], ['note', '備註', 'area'], ['done', '已完成', 'check']],
   todos: [['title', '待辦事項', 'text'], ['due', '期限', 'date'], ['pri', '重要', 'check'], ['note', '備註', 'area'], ['done', '已完成', 'check']],
   notes: [['title', '標題', 'text'], ['course', '分類', 'text'], ['tags', '標籤', 'text'], ['body', '內容', 'area'], ['pinned', '置頂', 'check']],
-  tools: [['name', '名稱', 'text'], ['desc', '說明', 'text'], ['url', '網址', 'url']]
+  classes: [['name', '課程', 'text'], ['day', '星期', 'select', ['1', '2', '3', '4', '5', '6', '7']], ['start', '開始', 'time'], ['end', '結束', 'time'], ['room', '教室', 'text'], ['teacher', '老師', 'text']],
+  tools: [['name', '名稱', 'text'], ['url', '網址', 'url'], ['desc', '說明', 'text']]
 };
-const NAME = {events: '行程', todos: '待辦', notes: '筆記', tools: '工具'};
+const NAME = {events: '行程', todos: '待辦', notes: '筆記', classes: '課', tools: '捷徑'};
 function edit(k, it) {
   const isNew = !it; it = it ? {...it} : {id: uid(), source: '手動'};
   if (isNew && k === 'events') { it.date = current === 'cal' ? sel : today(); it.type = '作業'; }
+  if (isNew && k === 'classes') { it.day = dowOf(new Date()) > 5 ? 1 : dowOf(new Date()); }
   const fld = ([key, l, t, o]) => {
     const v = key === 'tags' ? (it.tags || []).join(', ') : (it[key] ?? '');
     if (t === 'check') return `<label><span>${l}</span><span class="sw"><input type="checkbox" name="${key}" role="switch" ${it[key] ? 'checked' : ''}><span></span></span></label>`;
-    if (t === 'select') return `<label class="selrow"><span>${l}</span><select name="${key}">${o.map(x => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+    if (t === 'select') return `<label class="selrow"><span>${l}</span><select name="${key}">${o.map(x => `<option value="${x}" ${String(x) === String(v) ? 'selected' : ''}>${key === 'day' ? DAYN[x] : x}</option>`).join('')}</select></label>`;
     if (t === 'area') return `<label class="note-row"><span>${l}</span><textarea name="${key}" rows="4">${esc(v)}</textarea></label>`;
     return `<label><span>${l}</span><input name="${key}" type="${t === 'url' ? 'text' : t}" value="${esc(v)}" ${t === 'url' ? 'inputmode="url" placeholder="https://"' : ''} ${key === 'tags' ? 'placeholder="用逗號分隔"' : ''} ${key === 'title' || key === 'name' ? 'required' : ''}></label>`;
   };
@@ -206,6 +241,8 @@ function edit(k, it) {
     ev.preventDefault(); const fd = new FormData(ev.target);
     F[k].forEach(([key, , t]) => { if (t === 'check') it[key] = fd.get(key) === 'on'; else if (key === 'tags') it.tags = String(fd.get(key) || '').split(/[,，]/).map(s => s.trim()).filter(Boolean); else it[key] = String(fd.get(key) ?? '').trim(); });
     if (k === 'events' && it.date) sel = it.date;
+    if (k === 'classes') it.day = +it.day || 1;
+    if (k === 'tools' && it.url && !/^https?:\/\//i.test(it.url)) it.url = 'https://' + it.url;
     save(k, it); closeSheet();
   };
 }
@@ -252,6 +289,32 @@ function showMe() {
   $('#m-o').onclick = () => { NB.signOut(); location.reload(); };
 }
 
+// ---------- 全部搜尋 ----------
+function openSearch() {
+  openSheet(`<label class="search" for="sx-q"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="sx-q" placeholder="搜尋行程、待辦、筆記、課表、捷徑" autocomplete="off"></label><div id="sx-res" class="col" style="gap:10px;min-height:40vh"></div>`);
+  const q = $('#sx-q'), run = () => {
+    const w = q.value.trim().toLowerCase(), has = (...a) => a.join(' ').toLowerCase().includes(w);
+    if (!w) { $('#sx-res').innerHTML = '<span class="note" style="padding:4px">輸入關鍵字，例如課名、老師、「繳交」。</span>'; return; }
+    const g = [
+      ['行程', S.events.filter(e => has(e.title, e.course, e.note, e.type)).sort(byDate).map(e => evRow(e))],
+      ['待辦', S.todos.filter(t => has(t.title, t.note)).sort(todoSort).map(todoRow)],
+      ['筆記', S.notes.filter(n => has(n.title, n.body, n.course, (n.tags || []).join(' '))).map(noteRow)],
+      ['課表', S.classes.filter(c => has(c.name, c.room, c.teacher)).map(classRow)],
+      ['捷徑', S.tools.filter(t => has(t.name, t.desc, t.url)).map(t => { const u = safeUrl(t.url); return u ? `<a class="item row nb-a" style="justify-content:space-between;color:var(--tx)" href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(t.name)}</b><span class="lbl">打開</span></a>` : ''; })]
+    ].filter(x => x[1].length);
+    $('#sx-res').innerHTML = g.length ? g.map(([n, a]) => `<span class="sec">${n}（${a.length}）</span><div class="list">${a.join('')}</div>`).join('') : '<span class="note" style="padding:4px">找不到符合的項目</span>';
+  };
+  q.addEventListener('input', run); run(); setTimeout(() => q.focus(), 60);
+  $('#sx-res').addEventListener('click', e => {   // 搜尋結果點下去：關掉搜尋、打開那一筆
+    const t = e.target, f = (a, k, fn) => { const el = t.closest('[' + a + ']'); if (!el) return false; const x = S[k].find(y => y.id === el.getAttribute(a)); if (x) { closeSheet(); setTimeout(() => fn(x), 30); } return true; };
+    if (t.closest('[data-done],[data-tdone]')) { const dn = t.closest('[data-done]'), td = t.closest('[data-tdone]');
+      if (dn) { const x = S.events.find(y => y.id === dn.dataset.done); if (x) save('events', {...x, done: !x.done}); }
+      if (td) { const x = S.todos.find(y => y.id === td.dataset.tdone); if (x) save('todos', {...x, done: !x.done}); }
+      setTimeout(run, 50); return; }
+    f('data-ev', 'events', showEvent) || f('data-todo', 'todos', x => edit('todos', x)) || f('data-note', 'notes', showNote) || f('data-cls', 'classes', x => edit('classes', x));
+  });
+}
+
 // ---------- 事件 ----------
 document.addEventListener('click', ev => {
   const t = ev.target;
@@ -261,6 +324,9 @@ document.addEventListener('click', ev => {
   const r = t.closest('[data-ev]'); if (r) { const e = S.events.find(x => x.id === r.dataset.ev); if (e) showEvent(e); return; }
   const tr = t.closest('[data-todo]'); if (tr) { const x = S.todos.find(y => y.id === tr.dataset.todo); if (x) edit('todos', x); return; }
   const n = t.closest('[data-note]'); if (n) { const x = S.notes.find(y => y.id === n.dataset.note); if (x) showNote(x); return; }
+  const cl = t.closest('[data-cls]'); if (cl) { const x = S.classes.find(y => y.id === cl.dataset.cls); if (x) edit('classes', x); return; }
+  const wd = t.closest('[data-wday]'); if (wd) { sel = wd.dataset.wday; const d = parse(sel); month = new Date(d.getFullYear(), d.getMonth(), 1); calMode = 'month'; show('cal', true); return; }
+  const cs = t.closest('#cal-seg button'); if (cs) { calMode = cs.dataset.k; $('#cal-h').textContent = calMode === 'tt' ? '課表' : '行事曆'; rCal(); relayout(); return; }
   const tl = t.closest('[data-tool]'); if (tl) { const x = S.tools.find(y => y.id === tl.dataset.tool); if (x) edit('tools', x); return; }
   const dy = t.closest('[data-day]'); if (dy) { sel = dy.dataset.day; const d = parse(sel); if (d.getMonth() !== month.getMonth()) month = new Date(d.getFullYear(), d.getMonth(), 1); rCal(); return; }
   const a = t.closest('[data-tf]'); if (a) { tf = a.dataset.tf; rToday(); return; }
@@ -271,6 +337,8 @@ document.addEventListener('click', ev => {
 $('#m-prev').onclick = () => { month = new Date(month.getFullYear(), month.getMonth() - 1, 1); rCal(); };
 $('#m-next').onclick = () => { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); rCal(); };
 $('#btn-me').onclick = showMe;
+$('#btn-search').onclick = openSearch;
+$('#tl-edit').onclick = () => { tlEdit = !tlEdit; rTools(); };
 $('#btn-refresh').onclick = () => refresh(true);
 $('#no-q').addEventListener('input', rNotes);
 $('#to-quick').addEventListener('submit', e => {

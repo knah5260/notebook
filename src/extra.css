@@ -38,3 +38,22 @@ a.ghost.nb-a{color:var(--tx)}
 .tabbar{bottom:max(4px,calc(env(safe-area-inset-bottom) - 26px))}
 .view{padding-bottom:104px}
 .view>*{flex-shrink:0}
+/* 本週時間軸 */
+.nb-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:8px 6px}
+.nb-wd{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:transparent;color:var(--tx);padding:6px 0;border-radius:12px;font:inherit;cursor:pointer;min-height:76px}
+.nb-wd .w{font-size:11px;color:var(--mut)}
+.nb-wd b{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.nb-wd .c{font-size:10px;color:var(--mut);white-space:nowrap}
+.nb-wd.now{background:color-mix(in srgb,var(--acc) 14%,transparent)}.nb-wd.now .w,.nb-wd.now b{color:var(--acc)}
+.nb-wd:active{transform:scale(.94)}
+/* 課表 */
+.nb-cls{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;align-items:center;cursor:pointer}
+/* 捷徑格 */
+.nb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px}
+@media(min-width:560px){.nb-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.nb-sc{display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;color:var(--tx);border:0;background:transparent;padding:4px 0;font:inherit;cursor:pointer;transition:transform .35s cubic-bezier(.34,1.6,.5,1)}
+.nb-sc:active{transform:scale(.9)}
+.nb-sc .nb-ico{width:60px;height:60px;border-radius:16px;font-size:24px}
+.nb-sc .nm{font-size:12px;text-align:center;line-height:1.3;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nb-sc.ed .nb-ico{animation:nbwig .3s ease-in-out infinite alternate}
+@keyframes nbwig{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}

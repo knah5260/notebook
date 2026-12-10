@@ -6,7 +6,7 @@
   const CLIENT_ID = window.NB_CLIENT_ID || '';
   const ALLOW = (window.NB_ALLOW || []).map(s => s.toLowerCase());
   const SCOPE = 'https://www.googleapis.com/auth/drive.file openid email profile';
-  const TK = 'nbGTok', FK = 'nbGFile', SK = 'nbGState', MK = 'nbGMe', CK = 'nbCache2';
+  const TK = 'nbGTok', FK = 'nbGFile', SK = 'nbGState', MK = 'nbGMe', CK = 'nbCache3';
   const TITLE = '我的記事本（App 資料）';
   const SHEETS = {
     events: {name: '行程', cols: ['id', 'date', 'time', 'title', 'type', 'course', 'note', 'link', 'done', 'source', 'updated'],
@@ -15,6 +15,8 @@
       head: ['id', '標題', '分類', '標籤', '內容', '置頂', '來源', '更新時間']},
     todos: {name: '待辦', cols: ['id', 'title', 'due', 'done', 'pri', 'note', 'source', 'updated'],
       head: ['id', '待辦事項', '期限', '完成', '重要', '備註', '來源', '更新時間']},
+    classes: {name: '課表', cols: ['id', 'day', 'start', 'end', 'name', 'room', 'teacher', 'updated'],
+      head: ['id', '星期（1–7）', '開始', '結束', '課程', '教室', '老師', '更新時間']},
     tools: {name: '工具', cols: ['id', 'name', 'desc', 'url', 'updated'],
       head: ['id', '名稱', '說明', '網址', '更新時間']}
   };
@@ -123,12 +125,14 @@
       {updateSheetProperties: {properties: {sheetId: first, title: '行程', gridProperties: {frozenRowCount: 1}}, fields: 'title,gridProperties.frozenRowCount'}},
       {addSheet: {properties: {title: '筆記', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '待辦', gridProperties: {frozenRowCount: 1}}}},
+      {addSheet: {properties: {title: '課表', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '工具', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '說明'}}}]}});
     await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + f.id + '/values:batchUpdate', {method: 'POST', body: {valueInputOption: 'RAW', data: [
       {range: '行程!A1', values: [SHEETS.events.head]},
       {range: '筆記!A1', values: [SHEETS.notes.head]},
       {range: '待辦!A1', values: [SHEETS.todos.head]},
+      {range: '課表!A1', values: [SHEETS.classes.head]},
       {range: '工具!A1', values: [SHEETS.tools.head]},
       {range: '說明!A1', values: [
         ['這份試算表由「我的記事本」App 建立，存你的行程、筆記和工具連結。Claude 也會直接在這裡新增、修改列。'],
@@ -136,6 +140,7 @@
         ['行程：日期 YYYY-MM-DD；時間 HH:MM 或留空＝整天；類型＝作業／考試／課程／活動／公告／股票／寶可夢／其他；完成＝TRUE 或 FALSE；來源＝手動、Claude、Gmail 等。'],
         ['筆記：標籤用逗號分隔；置頂＝TRUE 或 FALSE。工具：網址要 https 開頭。更新時間＝毫秒時間戳記。'],
         ['待辦：期限 YYYY-MM-DD 或空白；完成、重要＝TRUE 或 FALSE。'],
+        ['課表：星期 1＝週一…7＝週日；開始、結束 HH:MM。工具＝App 裡的捷徑。'],
         ['不要改分頁名稱、不要刪第一列標題。']]}]}});
     return f.id;
   }
@@ -143,6 +148,7 @@
   // ---------- 讀寫 ----------
   const toObj = (k, row) => {
     const o = {}; SHEETS[k].cols.forEach((c, i) => { o[c] = row[i] === undefined ? '' : String(row[i]); });
+    if (k === 'classes') { o.day = +o.day || 0; }
     if (k === 'todos') { o.done = /^(true|1|是|v|✓)$/i.test(o.done); o.pri = /^(true|1|是|v|✓)$/i.test(o.pri); o.due = o.due ? normDate(o.due) : ''; }
     if (k === 'events') { o.done = /^(true|1|是|v|✓)$/i.test(o.done); o.date = normDate(o.date); }
     if (k === 'notes') { o.pinned = /^(true|1|是|v|✓)$/i.test(o.pinned); o.tags = o.tags ? o.tags.split(/[,，]/).map(s => s.trim()).filter(Boolean) : []; }

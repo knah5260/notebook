@@ -155,3 +155,14 @@ html.nb-sa #app{position:absolute;top:0;left:0;right:0;bottom:auto;height:var(--
 .drawer .bg{transition:opacity .42s cubic-bezier(.32,.72,0,1)}
 #v-today{transition:transform .42s cubic-bezier(.32,.72,0,1)}
 body.nb-dopen #v-today{transform:translateX(var(--dw,300px))}
+
+/* v1.8 筆記手風琴 */
+#no-list{gap:10px}
+.nb-nacc{display:flex;flex-direction:column}
+.nb-nt{display:flex;align-items:center;gap:10px;width:100%;border:0;font:inherit;color:var(--tx);cursor:pointer;text-align:left;transition:transform .18s}
+.nb-nt:active{transform:scale(.98)}
+.nb-chev{flex-shrink:0;opacity:.55;transition:transform .36s cubic-bezier(.32,1.28,.5,1)}
+.nb-nacc.on .nb-chev{transform:rotate(180deg);opacity:.9}
+.nb-nb{margin-top:8px;display:flex;flex-direction:column;gap:10px;overflow:hidden;padding:14px 16px}
+.nb-nbody{font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
+.nb-pin{margin-right:4px;font-size:13px}

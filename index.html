@@ -742,6 +742,17 @@ html.nb-sa #app{position:absolute;top:0;left:0;right:0;bottom:auto;height:var(--
 .drawer .bg{transition:opacity .42s cubic-bezier(.32,.72,0,1)}
 #v-today{transition:transform .42s cubic-bezier(.32,.72,0,1)}
 body.nb-dopen #v-today{transform:translateX(var(--dw,300px))}
+
+/* v1.8 筆記手風琴 */
+#no-list{gap:10px}
+.nb-nacc{display:flex;flex-direction:column}
+.nb-nt{display:flex;align-items:center;gap:10px;width:100%;border:0;font:inherit;color:var(--tx);cursor:pointer;text-align:left;transition:transform .18s}
+.nb-nt:active{transform:scale(.98)}
+.nb-chev{flex-shrink:0;opacity:.55;transition:transform .36s cubic-bezier(.32,1.28,.5,1)}
+.nb-nacc.on .nb-chev{transform:rotate(180deg);opacity:.9}
+.nb-nb{margin-top:8px;display:flex;flex-direction:column;gap:10px;overflow:hidden;padding:14px 16px}
+.nb-nbody{font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
+.nb-pin{margin-right:4px;font-size:13px}
 </style>
 <script>
 // 主題：跟隨系統（深色模式／淺色模式）、固定一個、或輪播（每次打開隨機一個）。記在這台裝置。
@@ -973,11 +984,11 @@ window.ZQ_THEMES = [
 window.NB_CLIENT_ID = '853599421618-ht8fbomf0te15scdv98kc2rmunv4j0v6.apps.googleusercontent.com';   // 跟韭菜紀錄共用同一個 Google 登入用戶端
 window.NB_ALLOW = ['wuhank970625@gmail.com'];   // 只有這些 Google 帳號能用
 </script>
-<script src="api.js?v=1.7.0"></script>
-<script src="lg.js?v=1.7.0"></script>
+<script src="api.js?v=1.8.0"></script>
+<script src="lg.js?v=1.8.0"></script>
 <script>
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -1109,6 +1120,41 @@ function todoRow(t) {
   ${t.due || t.note ? `<div class="nb-meta">${t.due ? `<span>${+t.due.slice(5, 7)}/${+t.due.slice(8, 10)}</span>${!t.done ? `<span class="nb-cd ${d <= 1 ? 'hot' : ''}">${cdText(d)}</span>` : ''}` : ''}${t.note ? `<span class="nb-one">${esc(t.note)}</span>` : ''}</div>` : ''}</div></div>`;
 }
 const noteRow = n => `<div class="item col" style="gap:6px;cursor:pointer" data-note="${esc(n.id)}"><div class="nb-meta">${n.pinned ? tag('置頂', '#ffa16c') : ''}${n.course ? tag(n.course, '#868f97') : ''}</div><b style="font-size:16px">${esc(n.title || '（未命名）')}</b><span class="nb-body2">${esc(String(n.body || '').slice(0, 240))}</span></div>`;
+// 筆記頁：像 iOS 備忘錄只顯示標題，點一下從標題下方彈出一格裝完整內容，再點標題收回
+const noteAcc = n => { const d = n.updated ? new Date(+n.updated) : null;
+  return `<div class="nb-nacc" data-nid="${esc(n.id)}"><button class="item nb-nt" data-nacc="${esc(n.id)}" aria-expanded="false">
+  <span class="col" style="gap:2px;min-width:0;flex:1;text-align:left"><b class="nb-ti" style="font-size:16px">${n.pinned ? '<span class="nb-pin">📌</span>' : ''}${esc(n.title || '（未命名）')}</b>
+  <span class="lbl">${d ? (d.getMonth() + 1) + '/' + d.getDate() : ''}${n.course ? '・' + esc(n.course) : ''}</span></span>
+  <svg class="nb-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>`; };
+function noteToggle(id) {
+  const box = $(`.nb-nacc[data-nid="${CSS.escape(id)}"]`); if (!box) return;
+  const btn = box.querySelector('.nb-nt'), open = box.querySelector('.nb-nb');
+  const ease = 'cubic-bezier(.32,1.28,.5,1)';
+  if (open) {   // 收回：往標題縮回去
+    if (open._closing) return; open._closing = true;
+    btn.setAttribute('aria-expanded', 'false'); box.classList.remove('on');
+    const h = open.offsetHeight;
+    const a = open.animate([{height: h + 'px', opacity: 1, transform: 'none'}, {height: '0px', opacity: 0, transform: 'translateY(-10px) scale(.94,.9)', marginTop: '-10px'}], {duration: 260, easing: 'cubic-bezier(.4,0,.7,.2)'});
+    a.onfinish = () => open.remove();
+    return;
+  }
+  $$('.nb-nacc.on').forEach(b => noteToggle(b.dataset.nid));   // 一次只開一則
+  const n = S.notes.find(x => x.id === id); if (!n) return;
+  const el = document.createElement('div'); el.className = 'card nb-nb';
+  el.innerHTML = `<div class="nb-meta">${n.course ? tag(n.course, '#868f97') : ''}${(n.tags || []).map(t => `<span>#${esc(t)}</span>`).join('')}</div>
+    <div class="nb-pre nb-nbody"></div><div class="row" style="gap:8px;justify-content:flex-end"><button class="small" data-ncp>複製</button><button class="small" data-ned>編輯</button></div>`;
+  el.querySelector('.nb-nbody').textContent = n.body || '（沒有內容）';
+  if (!(n.course || (n.tags || []).length)) el.querySelector('.nb-meta').remove();
+  el.querySelector('[data-ncp]').onclick = async () => { try { await navigator.clipboard.writeText(n.body || ''); toast('已複製', 1200); } catch (e) { toast('無法複製，請長按選取'); } };
+  el.querySelector('[data-ned]').onclick = () => edit('notes', n);
+  box.appendChild(el); box.classList.add('on'); btn.setAttribute('aria-expanded', 'true');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const h = el.offsetHeight;   // 跟搜尋框彈出最近搜尋一樣：從上方長出來、有一點回彈，裡面的東西依序淡入
+  el.style.transformOrigin = '50% 0';
+  el.animate([{height: '0px', opacity: 0, transform: 'translateY(-14px) scale(.9,.6)', marginTop: '-10px'}, {height: h + 'px', opacity: 1, transform: 'none', marginTop: '8px'}], {duration: 460, easing: ease});
+  [...el.children].forEach((c, i) => c.animate([{opacity: 0, transform: 'translateY(-6px)'}, {opacity: 1, transform: 'none'}], {duration: 280, delay: 120 + i * 60, easing: 'ease-out', fill: 'backwards'}));
+  setTimeout(() => { const r = el.getBoundingClientRect(); if (r.bottom > innerHeight - 110) box.closest('.view').scrollBy({top: r.bottom - innerHeight + 130, behavior: 'smooth'}); }, 300);
+}
 const spRow = x => `<div class="item nb-sp" data-sp="${esc(x.id)}"><span class="nb-dotc" style="background:${ccol(x.cat)}"></span><div class="col" style="gap:2px;min-width:0"><b class="nb-ti" style="font-size:15px">${esc(x.item || x.cat || '支出')}</b><span class="lbl">${esc(x.cat || '其他')}${x.note ? '・' + esc(x.note) : ''}</span></div><b class="nb-amt">${money(x.amount)}</b></div>`;
 const empty = (t, s) => `<div class="card col" style="align-items:center;text-align:center;gap:6px;padding:22px 18px"><b>${t}</b><span class="note">${s}</span></div>`;
 const chips = (list, cur, attr) => list.map(c => `<button class="${c === cur ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('');
@@ -1302,7 +1348,7 @@ function rNotes() {
   setChips($('#no-filt'), cs.length > 1 ? cs : [], nf, 'data-nf');
   const ns = S.notes.filter(n => (nf === '全部' || n.course === nf) && (!q || [n.title, n.body, n.course, (n.tags || []).join(' ')].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
-  $('#no-list').innerHTML = ns.length ? ns.map(noteRow).join('') : empty(q ? '找不到符合的筆記' : '還沒有筆記', '按右上角 ＋ 新增，或請 Claude 寫進來。');
+  $('#no-list').innerHTML = ns.length ? ns.map(noteAcc).join('') : empty(q ? '找不到符合的筆記' : '還沒有筆記', '按右上角 ＋ 新增，或請 Claude 寫進來。');
 }
 const ICOL = ['#479ffa', '#ff7a6b', '#4ebe96', '#ffa16c', '#e0a93a', '#f08aa0', '#8ea6e6', '#5ac8d8'];
 const icol = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ICOL[h % ICOL.length]; };
@@ -1658,6 +1704,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['1.8.0', '2026-12-11 02:10', ['筆記改成像備忘錄：只列標題，點一下從下方彈出完整內容，再點標題收回']],
   ['1.7.0', '2026-12-11 01:50', ['「Claude 摘要」改名「Claude AI 摘要」，卡片上顯示彙整時間', '每天早上 8 點（週六除外）Claude 在雲端自動彙整學校信箱和玩課雲通知信，只看上次之後的新資料，電腦不用開', '右上角重整改成「請 Claude 現在彙整」']],
   ['1.6.0', '2026-12-10 22:50', ['左上角改成選單按鈕，側邊欄打開時畫面跟著往右推（照韭菜紀錄）', '修正主畫面模式導航列被下方黑邊切掉（根本原因：iOS 26 固定定位容器的高度 bug，改用螢幕實際高度撐滿）', '主題頁的選項顯示修正', '今天頁上方搜尋直接在原頁展開，不再跳頁', '今天頁從左邊緣往右滑叫出側邊欄；其他頁從左邊緣往右滑返回上一頁', '交割應付改綠字、應收改紅字；扣款提醒移到交割提醒標題下方', '今天頁顯示可以調整區塊順序', '側邊欄點頭像可以自訂頭像和名字']],
   ['1.5.0', '2026-12-10 22:30', ['預設主題改成暮色天空（側邊欄可換）', '今天頁的天氣有動畫：晴天、多雲、下雨、雷雨、霧、夜晚星空', '交割提醒：讀韭菜紀錄自己記的買賣，成交日＋2 個營業日顯示在今天頁和行事曆', '全站搜尋改成獨立頁，點搜尋框會從框裡長出「最近搜尋」', '新增側邊欄：資料試算表、重新整理、匯出記帳、資料統計、主題、今天頁顯示、更新紀錄', '修正主畫面模式導航列被下方黑邊擋住（需重新加入主畫面）']],
@@ -1676,6 +1723,7 @@ document.addEventListener('click', ev => {
   const td = t.closest('[data-tdone]'); if (td) { const x = S.todos.find(y => y.id === td.dataset.tdone); if (x) save('todos', {...x, done: !x.done}); return; }
   const r = t.closest('[data-ev]'); if (r) { const e = S.events.find(x => x.id === r.dataset.ev); if (e) showEvent(e); return; }
   const tr = t.closest('[data-todo]'); if (tr) { const x = S.todos.find(y => y.id === tr.dataset.todo); if (x) edit('todos', x); return; }
+  const na = t.closest('[data-nacc]'); if (na) { noteToggle(na.dataset.nacc); return; }
   const n = t.closest('[data-note]'); if (n) { const x = S.notes.find(y => y.id === n.dataset.note); if (x) showNote(x); return; }
   const sp = t.closest('[data-sp]'); if (sp) { const x = S.spend.find(y => y.id === sp.dataset.sp); if (x) editSpend(x); return; }
   const wd = t.closest('[data-wday]'); if (wd) { sel = wd.dataset.wday; const d = parse(sel); month = new Date(d.getFullYear(), d.getMonth(), 1); rCal(); return; }

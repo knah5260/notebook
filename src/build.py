@@ -7,7 +7,7 @@ V = open('src/app.js').read().split("APP_VERSION = '")[1].split("'")[0]
 head = open('src/head.html').read()
 style = g(17, 588).replace('</style>', open('src/extra.css').read() + '</style>')
 cfg = open('src/cfg.html').read().replace('{V}', V)
-out = head + '\n' + style + '\n' + g(589, 650) + '\n</head>\n' + open('src/body.html').read() + '\n' + cfg + '\n' + open('src/app.js').read() + \
+out = head + '\n' + style + '\n' + g(589, 650).replace("'zqThemeMode'", "'nbThemeMode'").replace("'zqThemeRotate'", "'nbThemeRotate'").replace("'zqThemeLast'", "'nbThemeLast'").replace("'zqTheme'", "'nbTheme'").replace("var DEFAULT = 'gallery';", "var DEFAULT = 'dusk';") + '\n</head>\n' + open('src/body.html').read() + '\n' + cfg + '\n' + open('src/app.js').read() + \
       '\n' + g(1539, 1667) + '\n' + g(1668, 1744) + '\n' + g(2153, 2231) + '\n</script>\n</body>\n</html>\n'
 open('index.html', 'w').write(out)
 print('built', V)

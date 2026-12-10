@@ -85,7 +85,45 @@ a.ghost.nb-a{color:var(--tx)}
 .nb-cropov{position:fixed!important;z-index:60!important}
 .nb-crop{position:relative;overflow:hidden;border-radius:22%;touch-action:none;cursor:grab;background:#000;box-shadow:0 0 0 1px var(--bd)}
 .nb-crop img{position:absolute;left:0;top:0;max-width:none;user-select:none;-webkit-user-select:none;pointer-events:none}
-html.x{}
-body.nb-sa #app{bottom:auto;height:var(--appH,100%)}
-body.nb-sa .page{bottom:auto;height:var(--appH,100%)}
 html,body{background:var(--bg)}
+/* ===== 天氣：玻璃卡片＋動畫 ===== */
+.nb-wx{position:relative;overflow:hidden;padding:18px 18px 16px;min-height:200px}
+.wx-scene{position:absolute;inset:0;pointer-events:none;z-index:0;border-radius:inherit;overflow:hidden}
+.wx-body{position:relative;z-index:1}
+.wx-loc{font-size:13px;color:var(--mut)}
+.wx-t{font-size:64px;font-weight:600;letter-spacing:-.05em;line-height:1;margin:4px 0 2px}
+.wx-c{font-size:15px}
+.wx-hl{gap:4px;align-items:flex-end;font-size:13px;color:var(--mut);text-align:right;margin-top:4px}
+.wx-hl span:first-child{color:var(--tx);font-size:14px}
+.nb-wx .nb-hrs{border-top-color:color-mix(in srgb,var(--tx) 14%,transparent)}
+.nb-hrs .ic{font-size:15px;line-height:1.3}
+.nb-hrs span:not(.ic){font-size:11px;color:var(--mut)}
+.k-sun{background:radial-gradient(120% 90% at 85% 0%,rgba(255,196,90,.32),transparent 60%)}
+.k-part{background:radial-gradient(110% 80% at 85% 0%,rgba(255,196,90,.2),transparent 60%)}
+.k-cloud,.k-fog{background:linear-gradient(180deg,rgba(200,210,225,.16),transparent 70%)}
+.k-rain{background:linear-gradient(180deg,rgba(90,120,170,.28),transparent 75%)}
+.k-storm{background:linear-gradient(180deg,rgba(60,70,110,.38),transparent 80%)}
+.k-night,.k-night-cloud{background:radial-gradient(100% 80% at 80% 0%,rgba(150,170,255,.18),transparent 65%)}
+.wx-scene i{position:absolute;display:block}
+.wx-scene .sun{right:-30px;top:-40px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(255,226,140,.95) 0 28%,rgba(255,190,90,.35) 42%,transparent 66%);animation:wxpulse 6s ease-in-out infinite}
+.wx-scene .sun b{position:absolute;inset:-30px;border-radius:50%;background:repeating-conic-gradient(rgba(255,220,140,.18) 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,transparent 30%,#000 34%,transparent 70%);mask:radial-gradient(circle,transparent 30%,#000 34%,transparent 70%);animation:wxspin 40s linear infinite}
+.wx-scene .cl{left:0;border-radius:999px;background:radial-gradient(60% 70% at 35% 45%,rgba(255,255,255,.9),rgba(255,255,255,.35) 60%,transparent 72%);filter:blur(6px);animation:wxdrift linear infinite}
+.wx-scene .rn{top:-20%;width:1.5px;height:26px;border-radius:2px;background:linear-gradient(transparent,rgba(210,230,255,.9));animation:wxrain linear infinite}
+.wx-scene .fl{inset:0;background:rgba(255,255,255,.85);opacity:0;animation:wxflash 7s infinite}
+.wx-scene .moon{right:22px;top:16px;width:46px;height:46px;border-radius:50%;box-shadow:inset -12px -4px 0 0 rgba(240,236,220,.95);filter:drop-shadow(0 0 14px rgba(240,236,220,.45));animation:wxpulse 8s ease-in-out infinite}
+.wx-scene .st{width:2px;height:2px;border-radius:50%;background:#fff;animation:wxtw ease-in-out infinite}
+.wx-scene .fg{left:-40%;width:180%;height:26px;border-radius:999px;background:linear-gradient(90deg,transparent,rgba(230,235,245,.22),transparent);filter:blur(8px);animation:wxfog 18s ease-in-out infinite alternate}
+@keyframes wxspin{to{transform:rotate(360deg)}}
+@keyframes wxpulse{50%{transform:scale(1.06);opacity:.85}}
+@keyframes wxdrift{from{transform:translateX(-240px)}to{transform:translateX(calc(100vw + 40px))}}
+@keyframes wxrain{to{transform:translate(-30px,260px)}}
+@keyframes wxflash{0%,88%,92%,100%{opacity:0}89%{opacity:.55}90.5%{opacity:.1}91%{opacity:.4}}
+@keyframes wxtw{50%{opacity:.15;transform:scale(.6)}}
+@keyframes wxfog{to{transform:translateX(30%)}}
+/* 交割提醒 */
+.nb-st{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;align-items:center}
+/* 側邊欄頭像 */
+.dp .who .avatar{overflow:hidden;font-weight:700;font-size:20px}
+.dp .who .avatar img{width:100%;height:100%;object-fit:cover}
+/* 今天頁標題 */
+#td-hi{font-size:30px}

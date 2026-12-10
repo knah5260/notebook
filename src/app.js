@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.5.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -14,12 +14,7 @@ const APPUI = (navigator.standalone === true || matchMedia('(display-mode: stand
 window.ZQ_APPUI = APPUI;
 window.zqSegShift = window.zqSegHold = window.zqSegPause = () => {};
 if (APPUI) document.body.classList.add('ntab', 'pwa');
-// 主畫面模式：iPhone 回報的高度會少掉底部一截，畫面下方露出黑塊；直接撐滿整個螢幕
-if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) {
-  const fixH = () => { const full = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); document.documentElement.style.setProperty('--appH', Math.max(innerHeight, full) + 'px'); };
-  fixH(); addEventListener('resize', fixH); addEventListener('orientationchange', () => setTimeout(fixH, 300));
-  document.body.classList.add('nb-sa');
-}
+
 document.body.style.setProperty('--gtint', '#7DB6F9');
 let toastT;
 function toast(msg, ms) {
@@ -146,18 +141,43 @@ async function loadWx(force) {
     const u = 'https://api.open-meteo.com/v1/forecast?latitude=24.2336&longitude=120.5634&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,uv_index_max&timezone=Asia%2FTaipei&forecast_days=2';
     const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
     wxData = await r.json(); wxAt = Date.now();
-  } catch (e) { if (!wxData) { $('#wx').innerHTML = '<span class="note">天氣暫時讀不到，等一下再試。</span>'; return; } }
+  } catch (e) { if (!wxData) { $('#wx-body').innerHTML = '<span class="note">天氣暫時讀不到，等一下再試。</span>'; return; } }
   renderWx();
+}
+function wxKind(code, night) {
+  if ([95, 96, 99].includes(code)) return 'storm';
+  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return 'rain';
+  if ([45, 48].includes(code)) return 'fog';
+  if (code === 3) return 'cloud';
+  if (code === 2) return night ? 'night-cloud' : 'part';
+  return night ? 'night' : 'sun';
+}
+let wxSceneKind = '';
+function wxScene(kind) {   // 天氣動畫：太陽、雲、雨、雷、星星（只動 transform／opacity）
+  if (kind === wxSceneKind) return; wxSceneKind = kind;
+  const R = (a, b) => a + Math.random() * (b - a);
+  let h = '';
+  const clouds = n => { for (let i = 0; i < n; i++) h += `<i class="cl" style="top:${R(-8, 38)}%;width:${R(120, 200)}px;height:${R(46, 70)}px;animation-duration:${R(38, 70)}s;animation-delay:${-R(0, 60)}s;opacity:${R(.35, .6).toFixed(2)}"></i>`; };
+  if (kind === 'sun' || kind === 'part') h += '<i class="sun"><b></b></i>';
+  if (kind === 'night' || kind === 'night-cloud') { h += '<i class="moon"></i>'; for (let i = 0; i < 18; i++) h += `<i class="st" style="left:${R(2, 98)}%;top:${R(4, 70)}%;animation-delay:${-R(0, 4)}s;animation-duration:${R(2.5, 5)}s"></i>`; }
+  if (kind === 'part' || kind === 'night-cloud') clouds(2);
+  if (kind === 'cloud' || kind === 'fog') clouds(4);
+  if (kind === 'rain' || kind === 'storm') { clouds(3); for (let i = 0; i < 46; i++) h += `<i class="rn" style="left:${R(-5, 105)}%;animation-delay:${-R(0, 1.2)}s;animation-duration:${R(.55, .95)}s;opacity:${R(.25, .6).toFixed(2)}"></i>`; }
+  if (kind === 'storm') h += '<i class="fl"></i>';
+  if (kind === 'fog') for (let i = 0; i < 3; i++) h += `<i class="fg" style="top:${20 + i * 22}%;animation-delay:${-i * 6}s"></i>`;
+  const el = $('#wx-scene'); el.className = 'wx-scene k-' + kind; el.innerHTML = h;
 }
 function renderWx() {
   const w = wxData; if (!w || !w.current) return;
-  const c = w.current, d = w.daily, wc = WX[c.weather_code] || ['—', '☁︎'], h = new Date().getHours();
+  const c = w.current, d = w.daily, wc = WX[c.weather_code] || ['—', '☁︎'], h = new Date().getHours(), night = h < 6 || h >= 18;
+  wxScene(wxKind(c.weather_code, night));
   const hrs = []; for (let i = h + 1; i <= h + 12 && i < w.hourly.time.length; i += 2) hrs.push(i);
-  const rain = d.precipitation_probability_max[0];
-  $('#wx').innerHTML = `<div class="row" style="align-items:center"><div class="col" style="gap:2px"><span class="lbl">台中市沙鹿區</span><div class="row" style="gap:10px;justify-content:flex-start;align-items:baseline"><b class="nb-big">${Math.round(c.temperature_2m)}°</b><span style="font-size:15px">${wc[1]} ${wc[0]}</span></div></div>
-  <div class="col" style="gap:3px;align-items:flex-end;font-size:13px"><span>高 ${Math.round(d.temperature_2m_max[0])}° ・ 低 ${Math.round(d.temperature_2m_min[0])}°</span><span class="lbl">降雨 ${rain}% ・ 體感 ${Math.round(c.apparent_temperature)}°</span><span class="lbl">紫外線 ${Math.round(d.uv_index_max[0])}</span></div></div>
-  <div class="nb-hrs">${hrs.map(i => `<div><span class="lbl">${+w.hourly.time[i].slice(11, 13)} 時</span><span>${(WX[w.hourly.weather_code[i]] || ['', '☁︎'])[1]}</span><b>${Math.round(w.hourly.temperature_2m[i])}°</b><span class="lbl">${w.hourly.precipitation_probability[i]}%</span></div>`).join('')}</div>
-  ${rain >= 50 ? '<span class="nb-tip">今天降雨機率高，記得帶傘。</span>' : ''}`;
+  const rain = d.precipitation_probability_max[0], diffT = d.temperature_2m_max[0] - d.temperature_2m_min[0];
+  const tip = rain >= 50 ? '降雨機率 ' + rain + '%，出門記得帶傘。' : diffT >= 8 ? '今天溫差 ' + Math.round(diffT) + '°，早晚多帶件外套。' : d.uv_index_max[0] >= 7 ? '紫外線偏強，注意防曬。' : '';
+  $('#wx-body').innerHTML = `<div class="row" style="align-items:flex-start"><div class="col" style="gap:0"><span class="wx-loc">台中市沙鹿區</span><b class="wx-t">${Math.round(c.temperature_2m)}°</b><span class="wx-c">${wc[0]}・體感 ${Math.round(c.apparent_temperature)}°</span></div>
+  <div class="col wx-hl"><span>↑ ${Math.round(d.temperature_2m_max[0])}°　↓ ${Math.round(d.temperature_2m_min[0])}°</span><span>降雨 ${rain}%</span><span>紫外線 ${Math.round(d.uv_index_max[0])}</span></div></div>
+  <div class="nb-hrs">${hrs.map(i => `<div><span>${+w.hourly.time[i].slice(11, 13)} 時</span><span class="ic">${(WX[w.hourly.weather_code[i]] || ['', '☁︎'])[1]}</span><b>${Math.round(w.hourly.temperature_2m[i])}°</b><span>${w.hourly.precipitation_probability[i]}%</span></div>`).join('')}</div>
+  ${tip ? `<span class="nb-tip">${tip}</span>` : ''}`;
 }
 function briefToday() { return [...S.brief].filter(b => b.date && b.date <= today()).sort((a, b) => b.date.localeCompare(a.date))[0]; }
 function briefSections(body) {   // 「## 標題」分段
@@ -185,15 +205,20 @@ function renderSpendCard() {
   $('#sp-today').textContent = money(sum);
   $('#sp-sub').textContent = (t.length ? t.length + ' 筆' : '今天還沒記') + '・本月 ' + money(ms);
 }
+const HOME = [['wx', '天氣'], ['brief', 'Claude 摘要'], ['settle', '交割提醒（韭菜紀錄）'], ['spend', '今日花費'], ['events', '今天的行程'], ['todos', '今天的待辦']];
+function homeSet() { let o = {}; try { o = JSON.parse(localStorage.getItem('nbHome') || '{}'); } catch (e) {} HOME.forEach(([k]) => { if (o[k] === undefined) o[k] = true; }); return o; }
 function rToday() {
-  const d = new Date(); $('#td-sub').textContent = `${d.getMonth() + 1} 月 ${d.getDate()} 日・星期${WK[d.getDay()]}`;
-  renderWx(); renderBrief(); renderSpendCard();
+  const d = new Date(), hr = d.getHours(), hs = homeSet();
+  $('#td-hi').textContent = hr < 5 ? '夜深了' : hr < 11 ? '早安' : hr < 14 ? '午安' : hr < 18 ? '下午好' : '晚安';
+  $('#td-sub').textContent = `${ME && ME.name ? ME.name + '・' : ''}${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${WK[d.getDay()]}`;
+  $('#wx').style.display = hs.wx ? '' : 'none'; $('#br-card').style.display = hs.brief ? '' : 'none'; $('#sp-card').style.display = hs.spend ? '' : 'none';
+  renderWx(); renderBrief(); renderSpendCard(); renderSettle(hs.settle);
   const evs = S.events.filter(e => e.date === today()).sort(byDate);
   const td = S.todos.filter(t => !t.done && t.due && t.due <= today()).sort(todoSort);
   let h = '';
-  if (evs.length) h += `<span class="sec">今天的行程（${evs.length}）</span><div class="list">${evs.map(e => evRow(e, false)).join('')}</div>`;
-  h += `<span class="sec">今天的待辦（${td.length}）</span>`;
-  h += td.length ? `<div class="list">${td.map(todoRow).join('')}</div>` : empty('今天沒有到期的待辦', '其他待辦在「待辦」分頁。');
+  if (hs.events && evs.length) h += `<span class="sec">今天的行程（${evs.length}）</span><div class="list">${evs.map(e => evRow(e, false)).join('')}</div>`;
+  if (hs.todos) { h += `<span class="sec">今天的待辦（${td.length}）</span>`;
+    h += td.length ? `<div class="list">${td.map(todoRow).join('')}</div>` : empty('今天沒有到期的待辦', '其他待辦在「待辦」分頁。'); }
   $('#td-list').innerHTML = h;
 }
 
@@ -216,12 +241,12 @@ function rCal() {
   let h = [...WK].map(w => `<span class="h">${w}</span>`).join('');
   for (let i = 0; i < 42; i++) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), k = iso(d), es = map[k] || [];
-    h += `<button class="cell ${d.getMonth() !== m ? 'out' : ''} ${k === today() ? 'today' : ''} ${k === sel ? 'sel' : ''}" data-day="${k}"><span class="n">${d.getDate()}</span><span class="nb-dots">${es.slice(0, 4).map(e => `<i style="background:${col(e.type)}"></i>`).join('')}</span></button>`;
+    h += `<button class="cell ${d.getMonth() !== m ? 'out' : ''} ${k === today() ? 'today' : ''} ${k === sel ? 'sel' : ''}" data-day="${k}"><span class="n">${d.getDate()}</span><span class="nb-dots">${settleOn(k) ? `<i style="background:${col('股票')}"></i>` : ''}${es.slice(0, 4).map(e => `<i style="background:${col(e.type)}"></i>`).join('')}</span></button>`;
   }
   $('#m-grid').innerHTML = h;
   const sd = parse(sel); $('#day-title').textContent = `${sd.getMonth() + 1} 月 ${sd.getDate()} 日・星期${WK[sd.getDay()]}`;
-  const es = (map[sel] || []).sort(byDate);
-  $('#day-list').innerHTML = es.length ? es.map(e => evRow(e, false)).join('') : empty('這天沒有排程', '按右上角 ＋ 新增到這一天。');
+  const es = (map[sel] || []).sort(byDate), st = settleOn(sel);
+  $('#day-list').innerHTML = (st ? settleRow(st) : '') + (es.length ? es.map(e => evRow(e, false)).join('') : st ? '' : empty('這天沒有排程', '按右上角 ＋ 新增到這一天。'));
   const types = ['全部', ...Object.keys(TYPES).filter(t => S.events.some(e => e.type === t))];
   if (!types.includes(tf)) tf = '全部';
   setChips($('#td-filt'), types, tf, 'data-tf');
@@ -414,39 +439,161 @@ function showNote(n) {
   $('#n-e').onclick = () => edit('notes', n);
   $('#n-cp').onclick = async () => { try { await navigator.clipboard.writeText(n.body || ''); toast('已複製', 1200); } catch (e) { toast('無法複製，請長按選取'); } };
 }
-function showMe() {
-  openSheet(`<div class="row" style="justify-content:flex-start;gap:12px"><span class="glassbtn" style="width:48px;height:48px;overflow:hidden">${ME && ME.picture ? `<img alt="" referrerpolicy="no-referrer" src="${esc(ME.picture)}" style="width:100%;height:100%;object-fit:cover">` : ''}</span><div class="col" style="gap:2px"><b>${esc(ME && ME.name || '帳號')}</b><span class="lbl">${esc(ME && ME.email || '')}</span></div></div>
-  <a class="ghost nb-a" href="${esc(NB.fileUrl())}" target="_blank" rel="noopener">開啟資料試算表</a>
-  <button class="ghost" id="m-r">重新整理</button><button class="danger" id="m-o">登出</button><span class="note" style="text-align:center">版本 ${APP_VERSION}</span>`);
-  $('#m-r').onclick = () => { closeSheet(); refresh(true); };
-  $('#m-o').onclick = () => { NB.signOut(); location.reload(); };
+
+// ---------- 交割提醒（讀韭菜紀錄自己記的交易，只讀不寫）----------
+let ST = (() => { try { return JSON.parse(localStorage.getItem('nbSt') || 'null'); } catch (e) { return null; } })();
+async function loadSettle() {
+  try { const r = await NB.loadStock(); ST = r ? {trades: r.trades.filter(t => t.d >= iso(new Date(Date.now() - 20 * 864e5)))} : null; try { localStorage.setItem('nbSt', JSON.stringify(ST)); } catch (e) {} render(); }
+  catch (e) { /* 讀不到就先用上次的 */ }
+}
+function addBiz(k, n) { const d = parse(k); while (n > 0) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w && w < 6) n--; } return iso(d); }
+function settles() {   // 成交日＋2 個營業日交割（遇國定假日實際會再往後順延）
+  if (!ST || !ST.trades) return [];
+  const map = {};
+  ST.trades.filter(t => /買進|賣出|融資|融券/.test(t.item)).forEach(t => {
+    const k = addBiz(t.d, 2); if (k < today()) return;
+    const g = map[k] || (map[k] = {date: k, items: [], pay: 0, recv: 0});
+    const amt = Math.abs(t.net || t.gross || t.units * t.price);
+    if (/賣出|融券賣出/.test(t.item)) g.recv += amt; else g.pay += amt;
+    g.items.push(t);
+  });
+  return Object.values(map).sort((a, b) => a.date.localeCompare(b.date));
+}
+const settleOn = k => settles().find(g => g.date === k) || null;
+function settleRow(g) {
+  const net = g.recv - g.pay, d = parse(g.date), dd = diff(g.date);
+  const names = [...new Set(g.items.map(t => (t.name || '').replace(/（.*）$/, '') + (/賣/.test(t.item) ? '賣' : '買')))].join('、');
+  const accts = [...new Set(g.items.map(t => t.acct))].join('、');
+  return `<div class="item nb-st"><div class="nb-dt"><b>${d.getDate()}</b><span>${dd === 0 ? '今天' : dd === 1 ? '明天' : (d.getMonth() + 1) + '月・週' + WK[d.getDay()]}</span></div>
+  <div class="col" style="gap:4px;min-width:0"><b class="nb-ti">交割${net < 0 ? '應付' : '應收'} <span style="color:${net < 0 ? 'var(--up)' : 'var(--dn)'}">${money(Math.abs(net))}</span></b>
+  <div class="nb-meta">${tag('股票', col('股票'))}<span class="nb-one">${esc(names)}</span></div><span class="lbl">${esc(accts)}${g.pay && g.recv ? `・付 ${money(g.pay)}／收 ${money(g.recv)}` : ''}</span></div></div>`;
+}
+function renderSettle(show) {
+  const el = $('#st-card'), gs = settles().filter(g => diff(g.date) <= 5);
+  if (!show || !gs.length) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  const soon = gs.find(g => diff(g.date) <= 1 && g.pay > g.recv);
+  $('#st-body').innerHTML = gs.map(settleRow).join('') + (soon ? `<span class="nb-tip">${diff(soon.date) === 0 ? '今天' : '明天'}要扣款 ${money(soon.pay - soon.recv)}，確認交割戶餘額夠不夠。</span>` : '');
 }
 
-// ---------- 全部搜尋 ----------
-function openSearch() {
-  openSheet(`<label class="search" for="sx-q"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="sx-q" placeholder="搜尋行程、待辦、筆記、記帳、捷徑" autocomplete="off"></label><div id="sx-res" class="col" style="gap:10px;min-height:40vh"></div>`);
-  const q = $('#sx-q'), run = () => {
-    const w = q.value.trim().toLowerCase(), has = (...a) => a.join(' ').toLowerCase().includes(w);
-    if (!w) { $('#sx-res').innerHTML = '<span class="note" style="padding:4px">輸入關鍵字，例如課名、「繳交」、「午餐」。</span>'; return; }
-    const g = [
-      ['行程', S.events.filter(e => has(e.title, e.course, e.note, e.type)).sort(byDate).map(e => evRow(e))],
-      ['待辦', S.todos.filter(t => has(t.title, t.note)).sort(todoSort).map(todoRow)],
-      ['筆記', S.notes.filter(n => has(n.title, n.body, n.course, (n.tags || []).join(' '))).map(noteRow)],
-      ['記帳', S.spend.filter(x => has(x.item, x.cat, x.note)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).map(spRow)],
-      ['捷徑', S.tools.filter(t => has(t.name, t.desc, t.url)).map(t => { const u = safeUrl(t.url); return u ? `<a class="item row nb-a" style="justify-content:space-between;color:var(--tx)" href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(t.name)}</b><span class="lbl">打開</span></a>` : ''; })]
-    ].filter(x => x[1].length);
-    $('#sx-res').innerHTML = g.length ? g.map(([n, a]) => `<span class="sec">${n}（${a.length}）</span><div class="list">${a.join('')}</div>`).join('') : '<span class="note" style="padding:4px">找不到符合的項目</span>';
+// ---------- 全站搜尋（最近搜尋的彈出清單照韭菜紀錄：從搜尋框裡長出來）----------
+const RQK = 'nbRecentQ';
+const CLOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink:0;opacity:.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function recentGet() { try { return JSON.parse(localStorage.getItem(RQK) || '[]'); } catch (e) { return []; } }
+function recentAdd(v) { v = String(v || '').trim(); if (!v) return; const a = recentGet().filter(x => x !== v); a.unshift(v); try { localStorage.setItem(RQK, JSON.stringify(a.slice(0, 8))); } catch (e) {} }
+let pickEl = null;
+function closePick() { if (!pickEl) return; const el = pickEl; pickEl = null; if (el._lg) el._lg.close(); else el.remove(); }
+function showPick(input, html, onPick) {
+  const anchor = input.closest('label.search'), g = searchGlass(anchor);
+  let el = pickEl && pickEl._in === input ? pickEl : null;
+  if (!el) {
+    closePick();
+    el = pickEl = document.createElement('div'); el.className = 'pick' + (g ? ' lgpick' : ''); el._in = input;
+    el.innerHTML = '<div class="pick-l" role="listbox" data-glass-list></div>';
+    el.style.position = 'absolute';
+    document.body.appendChild(el);
+    if (g) el._lg = g;
+  }
+  el._place = () => {
+    const r = (g ? anchor : input).getBoundingClientRect();
+    if (g) el.style.width = r.width + 'px';
+    el.style.left = (scrollX + (g ? r.left : Math.max(8, Math.min(r.left, innerWidth - 328)))) + 'px'; el.style.top = (scrollY + r.bottom + (g ? 10 : 6)) + 'px';
+    return r;
   };
-  q.addEventListener('input', run); run(); setTimeout(() => q.focus(), 60);
-  $('#sx-res').addEventListener('click', e => {
-    const t = e.target, f = (a, k, fn) => { const el = t.closest('[' + a + ']'); if (!el) return false; const x = S[k].find(y => y.id === el.getAttribute(a)); if (x) { closeSheet(); setTimeout(() => fn(x), 30); } return true; };
-    if (t.closest('[data-done],[data-tdone]')) { const dn = t.closest('[data-done]'), td = t.closest('[data-tdone]');
-      if (dn) { const x = S.events.find(y => y.id === dn.dataset.done); if (x) save('events', {...x, done: !x.done}); }
-      if (td) { const x = S.todos.find(y => y.id === td.dataset.tdone); if (x) save('todos', {...x, done: !x.done}); }
-      setTimeout(run, 50); return; }
-    f('data-ev', 'events', showEvent) || f('data-todo', 'todos', x => edit('todos', x)) || f('data-note', 'notes', showNote) || f('data-sp', 'spend', editSpend);
+  el._place();
+  const list = el.querySelector('.pick-l');
+  list.innerHTML = html;
+  list.querySelectorAll('[data-glass-item]').forEach((x, k) => x.style.setProperty('--glass-i', k));
+  list.querySelectorAll('button').forEach(btn => { btn.addEventListener('mousedown', e => e.preventDefault()); btn.onclick = () => onPick(btn); });
+  if (g && !el.hasAttribute('data-open')) g.open(el);
+}
+function searchRecent() {
+  const q = $('#gq');
+  if (document.activeElement !== q || q.value.trim()) { if (pickEl && pickEl._in === q) closePick(); return; }
+  const a = recentGet(); let i = 0, h = '';
+  const sug = ['繳交', '考試', '午餐', '交割'].filter(x => !a.includes(x));
+  if (a.length) { h += '<div class="pick-h"><span>最近搜尋</span><button type="button" class="pick-x" data-clr data-glass-item style="--glass-i:0">清除</button></div>';
+    a.forEach(x => { h += `<button data-t="${esc(x)}" data-glass-item style="--glass-i:${++i}">${CLOCK}<span class="n">${esc(x)}</span></button>`; }); }
+  if (sug.length) { h += '<div class="pick-h"><span>試試看</span></div>'; sug.slice(0, a.length ? 2 : 4).forEach(x => { h += `<button data-t="${esc(x)}" data-glass-item style="--glass-i:${++i}"><span class="n">${esc(x)}</span></button>`; }); }
+  showPick(q, h, btn => {
+    if (btn.hasAttribute('data-clr')) { try { localStorage.removeItem(RQK); } catch (e) {} searchRecent(); return; }
+    q.value = btn.dataset.t; recentAdd(q.value); closePick(); runSearch(); q.blur();
   });
 }
+function runSearch() {
+  const raw = $('#gq').value.trim(), w = raw.toLowerCase(), has = (...a) => a.join(' ').toLowerCase().includes(w);
+  if (!w) { $('#gq-res').innerHTML = ''; return; }
+  const g = [
+    ['交割', /交割|股票/.test(raw) ? settles().map(settleRow) : []],
+    ['行程', S.events.filter(e => has(e.title, e.course, e.note, e.type)).sort(byDate).map(e => evRow(e))],
+    ['待辦', S.todos.filter(t => has(t.title, t.note)).sort(todoSort).map(todoRow)],
+    ['筆記', S.notes.filter(n => has(n.title, n.body, n.course, (n.tags || []).join(' '))).map(noteRow)],
+    ['記帳', S.spend.filter(x => has(x.item, x.cat, x.note)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).map(spRow)],
+    ['捷徑', S.tools.filter(t => has(t.name, t.desc, t.url)).map(t => { const u = safeUrl(t.url); return u ? `<a class="item row nb-a" style="justify-content:space-between;color:var(--tx)" href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(t.name)}</b><span class="lbl">打開</span></a>` : ''; }).filter(Boolean)]
+  ].filter(x => x[1].length);
+  $('#gq-res').innerHTML = g.length ? g.map(([n, a]) => `<span class="sec">${n}（${a.length}）</span><div class="list">${a.join('')}</div>`).join('') : empty('找不到「' + esc(raw) + '」', '換個關鍵字試試看。');
+  relayout();
+}
+function openSearch() { $('#gq').value = ''; $('#gq-res').innerHTML = ''; openPage('search'); setTimeout(() => $('#gq').focus(), 280); }
+$('#gq').addEventListener('focus', () => setTimeout(searchRecent, 30));
+$('#gq').addEventListener('input', () => { runSearch(); searchRecent(); });
+$('#gq').addEventListener('keydown', e => { if (e.key === 'Enter') { recentAdd($('#gq').value); $('#gq').blur(); } });
+$('#gq').addEventListener('blur', () => { recentAdd($('#gq').value); setTimeout(() => { if (pickEl && pickEl._in === $('#gq') && document.activeElement !== $('#gq')) closePick(); }, 150); });
+document.addEventListener('scroll', e => { if (pickEl && !pickEl.contains(e.target) && pickEl._place) pickEl._place(); }, true);
+$('#gq-res').addEventListener('click', e => {
+  const t = e.target, f = (a, k, fn) => { const el = t.closest('[' + a + ']'); if (!el) return false; const x = S[k].find(y => y.id === el.getAttribute(a)); if (x) fn(x); return true; };
+  if (t.closest('[data-done],[data-tdone]')) { const dn = t.closest('[data-done]'), td = t.closest('[data-tdone]');
+    if (dn) { const x = S.events.find(y => y.id === dn.dataset.done); if (x) save('events', {...x, done: !x.done}); }
+    if (td) { const x = S.todos.find(y => y.id === td.dataset.tdone); if (x) save('todos', {...x, done: !x.done}); }
+    setTimeout(runSearch, 50); return; }
+  f('data-ev', 'events', showEvent) || f('data-todo', 'todos', x => edit('todos', x)) || f('data-note', 'notes', showNote) || f('data-sp', 'spend', editSpend);
+});
+
+// ---------- 側邊欄（照韭菜紀錄）----------
+function openDrawer() {
+  $('#dr-count').textContent = `${S.events.length + S.todos.length + S.notes.length + S.spend.length} 筆`;
+  $('#dr-themev').textContent = (zqTheme.byId(window.ZQ_THEME) || {}).name || '';
+  $('#dr-ver').textContent = 'v' + APP_VERSION;
+  $('#drawer').classList.add('show'); $('#drawer').setAttribute('aria-hidden', 'false'); setTimeout(() => $('#dr-x').classList.add('open'), 120);
+}
+function closeDrawer() { $('#drawer').classList.remove('show'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#dr-x').classList.remove('open'); }
+$('#dr-x').onclick = closeDrawer; $('#dr-bg').onclick = closeDrawer;
+const drGo = fn => () => { closeDrawer(); setTimeout(fn, 180); };
+$('#dr-sheet').onclick = () => { const u = NB.fileUrl(); if (u) window.open(u, '_blank'); };
+$('#dr-refresh').onclick = drGo(() => { loadWx(true); refresh(true); });
+$('#dr-out').onclick = () => { NB.signOut(); location.reload(); };
+$('#dr-clrq').onclick = () => { try { localStorage.removeItem(RQK); } catch (e) {} toast('已清除最近搜尋', 1400); };
+$('#dr-export').onclick = drGo(async () => {
+  const rows = [['日期', '類別', '項目', '金額', '備註']].concat([...S.spend].sort((a, b) => a.date.localeCompare(b.date)).map(x => [x.date, x.cat, x.item, x.amount, x.note]));
+  const csv = rows.map(r => r.map(v => /[",\n]/.test(String(v ?? '')) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? '')).join(',')).join('\n');
+  try { const blob = new Blob(['﻿' + csv], {type: 'text/csv'}), f = new File([blob], '記帳.csv', {type: 'text/csv'});
+    if (navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: '記帳'}); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '記帳.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { if (e && e.name === 'AbortError') return; try { await navigator.clipboard.writeText(csv); toast('已複製記帳 CSV'); } catch (x) { toast('匯出失敗'); } }
+});
+$('#dr-stats').onclick = drGo(() => {
+  const m = today().slice(0, 7);
+  openSheet(`<h2 style="margin:0">資料統計</h2><div class="card col" style="gap:10px">${[['行程', S.events.length], ['待辦（未完成／全部）', S.todos.filter(t => !t.done).length + ' / ' + S.todos.length], ['筆記', S.notes.length], ['記帳', S.spend.length + ' 筆'], ['本月支出', money(S.spend.filter(x => (x.date || '').slice(0, 7) === m).reduce((a, x) => a + x.amount, 0))], ['捷徑', S.tools.length], ['韭菜紀錄近 20 天交易', ST && ST.trades ? ST.trades.length + ' 筆' : '讀不到']].map(([k, v]) => `<div class="row"><span class="lbl" style="font-size:14px">${k}</span><b>${v}</b></div>`).join('')}</div>`);
+});
+$('#dr-theme').onclick = drGo(() => { rTheme(); openPage('theme'); });
+$('#dr-home').onclick = drGo(() => { rHome(); openPage('home'); });
+$('#dr-log').onclick = drGo(() => { $('#log-list').innerHTML = CHANGELOG.map(([v, d, a]) => `<div class="card col" style="gap:6px"><div class="row"><b>v${v}</b><span class="lbl">${d}</span></div>${a.map(x => `<span class="note" style="font-size:14px;color:var(--tx)">・${esc(x)}</span>`).join('')}</div>`).join(''); openPage('log'); });
+function rTheme() {
+  const mode = zqTheme.mode(), cur = window.ZQ_THEME;
+  const it = (id, name, desc, on) => `<button class="ac ${on ? 'on' : ''}" data-th="${id}" style="height:auto;padding:10px"><span class="rd"></span><span class="col" style="gap:2px;align-items:flex-start;text-align:left"><b>${esc(name)}</b><span class="lbl">${esc(desc)}</span></span></button>`;
+  $('#th-list').innerHTML = it('system', '跟隨系統', '深色模式／淺色模式跟著手機設定', mode === 'system') + zqTheme.list.map(t => it(t.id, t.name, t.desc, mode === 'fixed' && cur === t.id)).join('');
+}
+$('#th-list').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (!b) return; const id = b.dataset.th; id === 'system' ? zqTheme.set({mode: 'system'}) : zqTheme.set({mode: 'fixed', theme: id}); rTheme(); render(); relayout(); });
+function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
+$('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
+const CHANGELOG = [
+  ['1.5.0', '2026-12-10 22:30', ['預設主題改成暮色天空（側邊欄可換）', '今天頁的天氣有動畫：晴天、多雲、下雨、雷雨、霧、夜晚星空', '交割提醒：讀韭菜紀錄自己記的買賣，成交日＋2 個營業日顯示在今天頁和行事曆', '全站搜尋改成獨立頁，點搜尋框會從框裡長出「最近搜尋」', '新增側邊欄：資料試算表、重新整理、匯出記帳、資料統計、主題、今天頁顯示、更新紀錄', '修正主畫面模式導航列被下方黑邊擋住（需重新加入主畫面）']],
+  ['1.4.0', '2026-12-10 21:40', ['今天頁：天氣、Claude 摘要、今日花費、今天的待辦', '新增記帳本', '捷徑可上傳照片當圖示', '行事曆加上本週時間軸與接下來三週']],
+  ['1.3.0', '2026-12-10 21:15', ['本週時間軸、全部搜尋、工具箱改成捷徑格']],
+  ['1.2.0', '2026-12-10 21:00', ['重要且有期限的行程自動加入待辦']],
+  ['1.1.0', '2026-12-10 20:50', ['介面改用韭菜紀錄的樣式與液態玻璃，新增待辦']],
+  ['1.0.0', '2026-12-10 20:40', ['第一版：行事曆、筆記、工具箱']]
+];
 
 // ---------- 事件 ----------
 document.addEventListener('click', ev => {
@@ -470,10 +617,11 @@ $('#m-prev').onclick = () => { month = new Date(month.getFullYear(), month.getMo
 $('#m-next').onclick = () => { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); rCal(); };
 $('#sx-prev').onclick = () => { smonth = new Date(smonth.getFullYear(), smonth.getMonth() - 1, 1); rSpend(); };
 $('#sx-next').onclick = () => { smonth = new Date(smonth.getFullYear(), smonth.getMonth() + 1, 1); rSpend(); };
-$('#btn-me').onclick = showMe;
+$('#btn-me').onclick = () => openDrawer();
 $('#btn-search').onclick = openSearch;
 $('#br-full').onclick = openBrief;
 $('#br-card').addEventListener('click', e => { if (!e.target.closest('button')) openBrief(); });
+window.zqOnTheme = () => { wxSceneKind = ''; renderWx(); };
 $('#sp-open').onclick = () => { smonth = parse(today()); smonth.setDate(1); rSpend(); openPage('spend'); };
 $('#sp-add').onclick = () => editSpend();
 $('#spx-add').onclick = () => editSpend();
@@ -492,7 +640,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ME
 async function refresh(say) {
   if (loading) return; loading = true;
   const b = $('#btn-refresh'); b.classList.add('spin');
-  try { S = norm(await NB.loadAll()); render(); relayout(); if (say) toast('已更新', 1200); await autoTodos(); }
+  try { S = norm(await NB.loadAll()); render(); relayout(); if (say) toast('已更新', 1200); loadSettle(); await autoTodos(); }
   catch (e) { toast('讀取失敗：' + e.message); }
   finally { loading = false; b.classList.remove('spin'); }
 }
@@ -505,6 +653,8 @@ function showLogin(msg) { document.body.classList.add('nb-out'); $$('.view').for
   try {
     ME = await NB.me();
     if (!NB.allowed(ME.email)) { NB.signOut(); return showLogin('這個記事本只開放給本人使用（' + ME.email + ' 不在名單內）'); }
+    $('#dr-name').textContent = ME.name || '我的記事本'; $('#dr-status').textContent = ME.email || '已連線到 Google 試算表';
+    $('#dr-av').innerHTML = ME.picture ? `<img alt="" referrerpolicy="no-referrer" src="${esc(ME.picture)}">` : esc((ME.name || '我').slice(0, 1));
     $('#btn-me').innerHTML = ME.picture ? `<img alt="" referrerpolicy="no-referrer" src="${esc(ME.picture)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : esc((ME.name || '我').slice(0, 1));
     await refresh();
   } catch (e) { toast(e.message); }

@@ -218,7 +218,24 @@
     await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + ':batchUpdate', {method: 'POST', file: true, body: {requests: [
       {deleteDimension: {range: {sheetId: F.sid[k], dimension: 'ROWS', startIndex: row - 1, endIndex: row}}}]}});
   }
+  // ---------- 韭菜紀錄（只讀）：同一個 Google 登入用戶端建立的「韭菜紀錄（App 資料）」，拿來算交割提醒 ----------
+  async function loadStock() {
+    let id = LS.get('nbZqFile');
+    if (!id) {
+      const q = encodeURIComponent("appProperties has { key='zqApp' and value='1' } and trashed=false and mimeType='application/vnd.google-apps.spreadsheet'");
+      const r = await gapi('https://www.googleapis.com/drive/v3/files?q=' + q + '&orderBy=createdTime&fields=files(id)&spaces=drive');
+      if (!r.files || !r.files.length) return null;
+      id = r.files[0].id; LS.set('nbZqFile', id);
+    }
+    let r;
+    try { r = await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?ranges=' + encodeURIComponent('紀錄!A2:P') + '&ranges=' + encodeURIComponent('設定!A2:B') + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING'); }
+    catch (e) { LS.set('nbZqFile', null); throw e; }
+    const accts = {}; (r.valueRanges[1].values || []).forEach(x => { if (x[0] === 'accounts') { try { JSON.parse(x[1]).forEach(a => { accts[a.id] = a.name; }); } catch (e) {} } });
+    const trades = (r.valueRanges[0].values || []).map(x => ({acct: accts[String(x[0] || 'main')] || (String(x[0] || 'main') === 'main' ? '主帳戶' : String(x[0])), d: normDate(x[2]), item: String(x[3] || '').trim(),
+      name: String(x[4] || '').trim(), units: +x[5] || 0, price: +x[6] || 0, dt: x[10] === true || String(x[10]).toUpperCase() === 'TRUE', gross: +x[11] || 0, net: +x[15] || 0})).filter(t => t.d);
+    return {id, trades};
+  }
   const fileUrl = () => FILE ? 'https://docs.google.com/spreadsheets/d/' + FILE.id + '/edit' : '';
 
-  window.NB = {signIn, signOut, takeRedirect, signedIn: () => !!getTok(), me, allowed, loadAll, cached, put, putMany, del, fileUrl, ready: () => !!CLIENT_ID};
+  window.NB = {signIn, signOut, takeRedirect, signedIn: () => !!getTok(), me, allowed, loadAll, cached, put, putMany, del, fileUrl, loadStock, ready: () => !!CLIENT_ID};
 })();

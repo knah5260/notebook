@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));

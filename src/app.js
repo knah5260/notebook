@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -201,10 +201,11 @@ function briefSections(body) {   // 「## 標題」分段
 }
 function renderBrief() {
   const b = briefToday();
-  if (!b) { $('#br-short').innerHTML = '<span class="note">今天還沒有摘要。在對話裡跟 Claude 說「幫我整理今天的摘要」，它會寫進來。</span>'; $('#br-full').style.visibility = 'hidden'; return; }
+  if (!b) { $('#br-short').innerHTML = '<span class="note">今天還沒有摘要。每天早上 8 點（週六除外）Claude 會自動彙整，也可以按右上角的重整請 Claude 現在彙整。</span>'; $('#br-full').style.visibility = 'hidden'; return; }
   $('#br-full').style.visibility = '';
   const secs = briefSections(b.body).slice(0, 3);
-  $('#br-short').innerHTML = (b.date !== today() ? `<span class="lbl">${+b.date.slice(5, 7)}/${+b.date.slice(8, 10)} 的摘要</span>` : '') +
+  const up = +b.updated ? new Date(+b.updated) : null;
+  $('#br-short').innerHTML = (b.date !== today() ? `<span class="lbl">${+b.date.slice(5, 7)}/${+b.date.slice(8, 10)} 的摘要</span>` : up ? `<span class="lbl">今天 ${pad(up.getHours())}:${pad(up.getMinutes())} 彙整</span>` : '') +
     secs.map(s => `<div class="nb-brl">${s.h ? `<b>${esc(s.h)}</b>` : ''}<span>${esc(s.t.replace(/\n+/g, '　'))}</span></div>`).join('');
 }
 function openBrief() {
@@ -219,7 +220,7 @@ function renderSpendCard() {
   $('#sp-today').textContent = money(sum);
   $('#sp-sub').textContent = (t.length ? t.length + ' 筆' : '今天還沒記') + '・本月 ' + money(ms);
 }
-const HOME = [['wx', '天氣'], ['brief', 'Claude 摘要'], ['settle', '交割提醒（韭菜紀錄）'], ['spend', '今日花費'], ['events', '今天的行程'], ['todos', '今天的待辦']];
+const HOME = [['wx', '天氣'], ['brief', 'Claude AI 摘要'], ['settle', '交割提醒（韭菜紀錄）'], ['spend', '今日花費'], ['events', '今天的行程'], ['todos', '今天的待辦']];
 function homeSet() { let o = {}; try { o = JSON.parse(localStorage.getItem('nbHome') || '{}'); } catch (e) {} HOME.forEach(([k]) => { if (o[k] === undefined) o[k] = true; }); return o; }
 function homeOrder() {   // 今天頁區塊的排列順序（側邊欄 → 今天頁顯示 可以調）
   let a = []; try { a = JSON.parse(localStorage.getItem('nbHomeOrder') || '[]'); } catch (e) {}
@@ -679,6 +680,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['1.7.0', '2026-12-11 01:50', ['「Claude 摘要」改名「Claude AI 摘要」，卡片上顯示彙整時間', '每天早上 8 點（週六除外）Claude 自動彙整玩課雲公告、待辦與學校信箱，只看上次之後的新資料', '右上角重整改成「請 Claude 現在彙整」']],
   ['1.6.0', '2026-12-10 22:50', ['左上角改成選單按鈕，側邊欄打開時畫面跟著往右推（照韭菜紀錄）', '修正主畫面模式導航列被下方黑邊切掉（根本原因：iOS 26 固定定位容器的高度 bug，改用螢幕實際高度撐滿）', '主題頁的選項顯示修正', '今天頁上方搜尋直接在原頁展開，不再跳頁', '今天頁從左邊緣往右滑叫出側邊欄；其他頁從左邊緣往右滑返回上一頁', '交割應付改綠字、應收改紅字；扣款提醒移到交割提醒標題下方', '今天頁顯示可以調整區塊順序', '側邊欄點頭像可以自訂頭像和名字']],
   ['1.5.0', '2026-12-10 22:30', ['預設主題改成暮色天空（側邊欄可換）', '今天頁的天氣有動畫：晴天、多雲、下雨、雷雨、霧、夜晚星空', '交割提醒：讀韭菜紀錄自己記的買賣，成交日＋2 個營業日顯示在今天頁和行事曆', '全站搜尋改成獨立頁，點搜尋框會從框裡長出「最近搜尋」', '新增側邊欄：資料試算表、重新整理、匯出記帳、資料統計、主題、今天頁顯示、更新紀錄', '修正主畫面模式導航列被下方黑邊擋住（需重新加入主畫面）']],
   ['1.4.0', '2026-12-10 21:40', ['今天頁：天氣、Claude 摘要、今日花費、今天的待辦', '新增記帳本', '捷徑可上傳照片當圖示', '行事曆加上本週時間軸與接下來三週']],
@@ -719,7 +721,18 @@ $('#sp-open').onclick = () => { smonth = parse(today()); smonth.setDate(1); rSpe
 $('#sp-add').onclick = () => editSpend();
 $('#spx-add').onclick = () => editSpend();
 $('#tl-edit').onclick = () => { tlEdit = !tlEdit; rTools(); };
-$('#btn-refresh').onclick = () => { loadWx(true); refresh(true); };
+// 重整＝請 Claude 現在手動彙整（平常只在每天早上 8 點的排程彙整；App 打開時只是讀最新資料）
+const NB_TRIG = 'trig_01KG1LM6gKfZWXNZAAhsCXz2';
+$('#btn-refresh').onclick = () => {
+  openSheet(`<h2 style="margin:0">請 Claude 現在彙整？</h2>
+    <span class="note">會打開 Claude，按送出後 Claude 會讀玩課雲和學校信箱（只看上次之後的新資料），更新行程並重寫今天的 Claude AI 摘要。完成後回到這裡就會看到。電腦要開著、Chrome 要登入玩課雲。</span>
+    <button class="primary" id="rq-go">打開 Claude 請它彙整</button><button class="ghost" id="rq-load">只重新讀取資料</button>`);
+  $('#rq-go').onclick = () => {
+    const q = `請立刻執行我的排程任務「記事本每日彙整」（${NB_TRIG}），做一次手動彙整，完成後跟我說結果。`;
+    closeSheet(); window.open('https://claude.ai/new?q=' + encodeURIComponent(q), '_blank');
+  };
+  $('#rq-load').onclick = () => { closeSheet(); loadWx(true); refresh(true); };
+};
 $('#no-q').addEventListener('input', rNotes);
 $('#to-quick').addEventListener('submit', e => {
   e.preventDefault(); const v = $('#to-new').value.trim(); if (!v) return;

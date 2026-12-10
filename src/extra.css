@@ -34,3 +34,7 @@ a.ghost.nb-a{color:var(--tx)}
 .nb-dots{display:flex;gap:3px;height:5px}.nb-dots i{width:5px;height:5px;border-radius:50%}
 .form select{flex:1;min-width:0;text-align:right;text-align-last:right;background:transparent;border:0;color:var(--tx);font-size:16px;-webkit-appearance:none;appearance:none}
 .form input[type=time],.form input[type=url]{flex:1;min-width:0;text-align:right;background:transparent;border:0;color:var(--tx);font-size:16px;-webkit-appearance:none;appearance:none}
+/* 導航列再貼近底部一點 */
+.tabbar{bottom:max(4px,calc(env(safe-area-inset-bottom) - 26px))}
+.view{padding-bottom:104px}
+.view>*{flex-shrink:0}

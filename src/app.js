@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -64,6 +64,7 @@ function show(v, animate) {
   if (animate && !tabDrag) tabFx(from, $$('#tabbar button').findIndex(b => b.dataset.v === tabOf(v)));
   render();
   enter($('#v-' + v));
+  relayout();
 }
 $$('#tabbar button').forEach(b => b.onclick = () => { if (current !== b.dataset.v) show(b.dataset.v, true); });
 function enter(root) {
@@ -111,14 +112,24 @@ function todoRow(t) {
 const noteRow = n => `<div class="item col" style="gap:6px;cursor:pointer" data-note="${esc(n.id)}"><div class="nb-meta">${n.pinned ? tag('置頂', '#ffa16c') : ''}${n.course ? tag(n.course, '#868f97') : ''}</div><b style="font-size:16px">${esc(n.title || '（未命名）')}</b><span class="nb-body2">${esc(String(n.body || '').slice(0, 240))}</span></div>`;
 const empty = (t, s) => `<div class="card col" style="align-items:center;text-align:center;gap:6px;padding:26px 18px"><b>${t}</b><span class="note">${s}</span></div>`;
 const chips = (list, cur, attr) => list.map(c => `<button class="${c === cur ? 'on' : ''}" ${attr}="${esc(c)}">${esc(c)}</button>`).join('');
+// 晶片：清單沒變就只換選中的那顆（整排重畫會讓液態玻璃對不上）
+function setChips(el, list, cur, attr) {
+  const show = list.length >= 2 && !(list.length === 2 && el.id === 'td-filt'), key = list.join('|');
+  if (el.style.display !== (show ? '' : 'none')) { el.style.display = show ? '' : 'none'; relayout(); }
+  if (!show) return;
+  if (el.dataset.k !== key) { el.innerHTML = chips(list, cur, attr); el.dataset.k = key; relayout(); }
+  else el.querySelectorAll('button').forEach(b => { const on = b.getAttribute(attr) === cur; if (b.classList.contains('on') !== on) b.classList.toggle('on', on); });
+}
+// 版面高度變了：請玻璃重新對位置
+let rlT;
+function relayout() { clearTimeout(rlT); rlT = setTimeout(() => dispatchEvent(new Event('resize')), 60); }
 const todoSort = (a, b) => (a.done - b.done) || (b.pri - a.pri) || ((a.due || '9999') .localeCompare(b.due || '9999')) || (b.updated - a.updated);
 
 function rToday() {
   const d = new Date(); $('#td-sub').textContent = `${d.getMonth() + 1} 月 ${d.getDate()} 日・星期${WK[d.getDay()]}`;
   const types = ['全部', ...Object.keys(TYPES).filter(t => S.events.some(e => e.type === t))];
   if (!types.includes(tf)) tf = '全部';
-  $('#td-filt').innerHTML = types.length > 2 ? chips(types, tf, 'data-tf') : '';
-  $('#td-filt').style.display = types.length > 2 ? '' : 'none';
+  setChips($('#td-filt'), types, tf, 'data-tf');
   const ok = e => e.date && (tf === '全部' || e.type === tf);
   const over = S.events.filter(e => ok(e) && !e.done && diff(e.date) < 0).sort(byDate);
   const up = S.events.filter(e => ok(e) && diff(e.date) >= 0 && diff(e.date) <= 21).sort(byDate);
@@ -154,7 +165,7 @@ function rTodo() {
 function rNotes() {
   const q = $('#no-q').value.trim().toLowerCase();
   const cs = ['全部', ...new Set(S.notes.map(n => n.course).filter(Boolean))]; if (!cs.includes(nf)) nf = '全部';
-  $('#no-filt').innerHTML = cs.length > 1 ? chips(cs, nf, 'data-nf') : ''; $('#no-filt').style.display = cs.length > 1 ? '' : 'none';
+  setChips($('#no-filt'), cs.length > 1 ? cs : [], nf, 'data-nf');
   const ns = S.notes.filter(n => (nf === '全部' || n.course === nf) && (!q || [n.title, n.body, n.course, (n.tags || []).join(' ')].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
   $('#no-list').innerHTML = ns.length ? ns.map(noteRow).join('') : empty(q ? '找不到符合的筆記' : '還沒有筆記', '按右上角 ＋ 新增，或請 Claude 寫進來。');
@@ -198,7 +209,21 @@ function edit(k, it) {
     save(k, it); closeSheet();
   };
 }
+// ---------- 重要、有期限的事自動加入待辦 ----------
+const IMP = e => e.date && !e.done && e.date >= today() && (/^(作業|考試)$/.test(e.type) || /截止|繳交|報名|期限|deadline/i.test(e.title || ''));
+async function autoTodos() {
+  const have = new Set(S.todos.map(t => t.id));
+  const add = S.events.filter(IMP).filter(e => !have.has('ev-' + e.id)).map(e => ({id: 'ev-' + e.id, title: e.title, due: e.date, done: false, pri: true,
+    note: [e.course, e.time].filter(Boolean).join(' '), source: '自動'}));
+  if (!add.length) return;
+  S.todos.push(...add); render();
+  try { await NB.putMany('todos', add); } catch (e) { toast('自動待辦同步失敗：' + e.message); }
+}
 async function save(k, it, remove) {
+  // 自動待辦和它的行程：完成狀態互相同步；刪掉自動待辦＝標記完成（不然下次又會自動加回來）
+  if (k === 'todos' && remove && /^ev-/.test(it.id)) { remove = false; it = {...it, done: true}; }
+  if (k === 'todos' && /^ev-/.test(it.id)) { const e = S.events.find(x => 'ev-' + x.id === it.id); if (e && !!e.done !== !!it.done) setTimeout(() => save('events', {...e, done: !!it.done}), 0); }
+  if (k === 'events' && !remove) { const t = S.todos.find(x => x.id === 'ev-' + it.id); if (t && !!t.done !== !!it.done) setTimeout(() => save('todos', {...t, done: !!it.done}), 0); }
   const a = S[k], i = a.findIndex(x => x.id === it.id);
   if (remove) { if (i >= 0) a.splice(i, 1); } else { it.updated = Date.now(); i < 0 ? a.push(it) : (a[i] = it); }
   render();
@@ -260,7 +285,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ME
 async function refresh(say) {
   if (loading) return; loading = true;
   const b = $('#btn-refresh'); b.classList.add('spin');
-  try { S = norm(await NB.loadAll()); render(); if (say) toast('已更新', 1200); }
+  try { S = norm(await NB.loadAll()); render(); relayout(); if (say) toast('已更新', 1200); await autoTodos(); }
   catch (e) { toast('讀取失敗：' + e.message); }
   finally { loading = false; b.classList.remove('spin'); }
 }

@@ -190,6 +190,12 @@
     else await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + '/values/' + encodeURIComponent(name + '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
       {method: 'POST', file: true, body: {values: [toRow(k, o)]}});
   }
+  async function putMany(k, list) {   // 一次新增好幾列（自動待辦用）
+    if (!list.length) return;
+    const F = await findFile(), now = Date.now();
+    await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + '/values/' + encodeURIComponent(SHEETS[k].name + '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
+      {method: 'POST', file: true, body: {values: list.map(o => { o.updated = now; return toRow(k, o); })}});
+  }
   async function del(k, id) {
     const F = await findFile();
     const row = await rowOf(k, id);
@@ -199,5 +205,5 @@
   }
   const fileUrl = () => FILE ? 'https://docs.google.com/spreadsheets/d/' + FILE.id + '/edit' : '';
 
-  window.NB = {signIn, signOut, takeRedirect, signedIn: () => !!getTok(), me, allowed, loadAll, cached, put, del, fileUrl, ready: () => !!CLIENT_ID};
+  window.NB = {signIn, signOut, takeRedirect, signedIn: () => !!getTok(), me, allowed, loadAll, cached, put, putMany, del, fileUrl, ready: () => !!CLIENT_ID};
 })();

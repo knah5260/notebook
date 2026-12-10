@@ -218,3 +218,16 @@ body.nb-dopen #v-today{transform:translateX(var(--dw,300px))}
 .nb-petb.show{opacity:1;transform:none;pointer-events:auto}
 .nb-petb.act{cursor:pointer;text-decoration:underline;text-decoration-color:rgba(0,0,0,.25)}
 @media (prefers-reduced-motion:reduce){.nb-pet *{animation:none!important}}
+
+/* v2.0 小角色設定 */
+.nb-petc{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:16px;background:transparent;color:var(--tx);padding:8px 10px;font:inherit;text-align:left}
+.nb-petc.on{background:color-mix(in srgb,#7DB6F9 16%,transparent)}
+.nb-petc b{font-size:16px}
+.nb-petpv{width:64px;height:64px;flex-shrink:0;display:grid;place-items:center;border-radius:18px;background:color-mix(in srgb,var(--tx) 6%,transparent)}
+.nb-petpv .p-umb,.nb-petpv .p-sun,.nb-petpv .p-scarf,.nb-petpv .p-cap,.nb-petpv .p-zzz,.nb-petpv .p-spark{display:none}
+.nb-petc .rd{width:20px;height:20px;border-radius:10px;border:2px solid #4A5160;flex-shrink:0;box-sizing:border-box}
+.nb-petc.on .rd{border:6px solid #6CB8FF}
+.nb-pet .p-spark{display:none}.nb-pet.spark .p-spark{display:inline;animation:wxtw 1.6s ease-in-out infinite}
+.nb-pet[data-pet="fox"].walk .p-body{animation:phop .36s cubic-bezier(.3,0,.5,1) infinite}
+.nb-pet[data-pet="bear"].walk .p-body{animation:pwalk .7s ease-in-out infinite}
+@keyframes phop{0%,100%{transform:translateY(0) scale(1.04,.96)}50%{transform:translateY(-9px) scale(.97,1.03)}}

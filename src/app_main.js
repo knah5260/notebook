@@ -589,6 +589,18 @@ $('#dr-stats').onclick = drGo(() => {
 });
 $('#dr-theme').onclick = drGo(() => { rTheme(); openPage('theme'); });
 $('#dr-home').onclick = drGo(() => { rHome(); openPage('home'); });
+$('#dr-pet').onclick = drGo(() => { rPet(); openPage('pet'); });
+function rPet() {
+  const cur = petId();
+  $('#pet-list').innerHTML = Object.entries(PETS).map(([id, P]) => `<button class="nb-petc ${cur === id ? 'on' : ''}" data-pid="${id}"><span class="nb-petpv">${petSvg(id, 64)}</span><span class="col" style="gap:3px;min-width:0;flex:1;text-align:left"><b>${esc(P.name)}</b><span class="lbl">${esc(P.desc)}</span></span><span class="rd"></span></button>`).join('')
+    + `<button class="nb-petc ${cur === 'none' ? 'on' : ''}" data-pid="none"><span class="nb-petpv" style="font-size:26px">🙈</span><span class="col" style="gap:3px;flex:1;text-align:left"><b>先不要</b><span class="lbl">今天頁不顯示小角色</span></span><span class="rd"></span></button>`;
+}
+$('#pet-list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-pid]'); if (!b) return;
+  const id = b.dataset.pid; if (id === petId()) return;
+  b.querySelector('.nb-petpv svg') && b.querySelector('.nb-petpv').animate([{transform: 'translateY(0)'}, {transform: 'translateY(-14px)'}, {transform: 'translateY(0)'}], {duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)'});
+  await save('prefs', {id: 'pet', value: id}); rPet(); toast(id === 'none' ? '小角色先休息囉' : `換成「${PETS[id].name}」了`, 1400);
+});
 $('#dr-log').onclick = drGo(() => { $('#log-list').innerHTML = CHANGELOG.map(([v, d, a]) => `<div class="card col" style="gap:6px"><div class="row"><b>v${v}</b><span class="lbl">${d}</span></div>${a.map(x => `<span class="note" style="font-size:14px;color:var(--tx)">・${esc(x)}</span>`).join('')}</div>`).join(''); openPage('log'); });
 function rTheme() {
   const mode = zqTheme.mode(), cur = window.ZQ_THEME;
@@ -620,6 +632,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.0.0', '2026-12-11 03:00', ['新增小角色設定：糰糰、呼嚕熊、跳跳狐、麻吉，隨心情換（側邊欄 → 小角色）；每隻走路速度、出門頻率、說的話都不同']],
   ['1.9.0', '2026-12-11 02:40', ['今天頁的問候會依天氣、考試、待辦和時間變化', '今日花費卡加上「午餐／晚餐／飲品」快速記帳，點了再填金額', '新增小角色「糰糰」在今天頁自由走動，會依天氣換裝、提醒還沒記帳或還沒做完的事，點牠會說話、可以拖著走', '修正天氣卡逐時預報被雲層蓋住']],
   ['1.8.0', '2026-12-11 02:10', ['筆記改成像備忘錄：只列標題，點一下從下方彈出完整內容，再點標題收回']],
   ['1.7.0', '2026-12-11 01:50', ['「Claude 摘要」改名「Claude AI 摘要」，卡片上顯示彙整時間', '每天早上 8 點（週六除外）Claude 在雲端自動彙整學校信箱和玩課雲通知信，只看上次之後的新資料，電腦不用開', '右上角重整改成「請 Claude 現在彙整」']],
@@ -790,25 +803,43 @@ function ctxMsgs() {
   return out;
 }
 function renderCtx() { const m = ctxMsgs()[0]; const el = $('#td-ctx'); if (!el) return; el.textContent = m ? m.t : ''; el.style.display = m ? '' : 'none'; }
-const PET_IDLE = ['今天也辛苦了 ✨', '嘿嘿～', '要不要喝口水？💧', '我在巡邏 👀', '摸摸頭 ♡', '記得伸展一下 🙆', '（打哈欠）', '有事都可以記在這裡喔 📒', '你今天很棒！'];
 
 // ---------- 小角色「糰糰」（原創）：住在天氣卡的小窩，會出門在今天頁自由走動 ----------
-const PET_SVG = `<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
-  <g class="p-umb"><path d="M10 22c2-14 42-14 44 0z" fill="#7DB6F9" stroke="#3a4a66" stroke-width="1.6"/><path d="M32 10v28" stroke="#3a4a66" stroke-width="1.8" stroke-linecap="round"/><path d="M10 22c4-3 7-3 11 0 4-3 7-3 11 0 4-3 7-3 11 0 4-3 7-3 11 0" fill="none" stroke="#3a4a66" stroke-width="1.4"/></g>
-  <ellipse cx="32" cy="60" rx="15" ry="2.6" fill="rgba(0,0,0,.22)"/>
-  <g class="p-body">
-    <path d="M30 20c-1-5 2-9 7-10-1 5-3 8-7 10z" fill="#8fd18a" stroke="#4d7a4a" stroke-width="1.3"/>
-    <path d="M31 20c-3-3-7-3-9-1 3 2 6 2 9 1z" fill="#a9df9f" stroke="#4d7a4a" stroke-width="1.2"/>
-    <path d="M12 44c0-14 9-24 20-24s20 10 20 24c0 9-8 13-20 13S12 53 12 44z" fill="#fff4e6" stroke="#5b4a3f" stroke-width="1.8"/>
-    <g class="p-eye"><ellipse cx="25" cy="40" rx="2.3" ry="2.8" fill="#3b302a"/><ellipse cx="39" cy="40" rx="2.3" ry="2.8" fill="#3b302a"/><circle cx="25.8" cy="39" r=".8" fill="#fff"/><circle cx="39.8" cy="39" r=".8" fill="#fff"/></g>
-    <path class="p-zzz" d="M22 41q3 2 6 0M36 41q3 2 6 0" fill="none" stroke="#3b302a" stroke-width="1.6" stroke-linecap="round"/>
-    <ellipse cx="20" cy="46" rx="3.4" ry="2" fill="#ffb3b8" opacity=".75"/><ellipse cx="44" cy="46" rx="3.4" ry="2" fill="#ffb3b8" opacity=".75"/>
-    <path d="M30 45q2 2 4 0" fill="none" stroke="#3b302a" stroke-width="1.4" stroke-linecap="round"/>
-    <g class="p-sun"><rect x="19" y="36.5" width="11" height="6.5" rx="3" fill="#2b2f3a"/><rect x="34" y="36.5" width="11" height="6.5" rx="3" fill="#2b2f3a"/><path d="M30 39h4" stroke="#2b2f3a" stroke-width="1.6"/></g>
-    <g class="p-scarf"><path d="M15 50c10 4 24 4 34 0l-1 4c-10 3-22 3-32 0z" fill="#ff8a7a" stroke="#a84d43" stroke-width="1.1"/><path d="M42 52l4 7-5 1-2-7z" fill="#ff8a7a" stroke="#a84d43" stroke-width="1.1"/></g>
-    <g class="p-cap"><path d="M16 30c4-12 26-14 32-2-10-3-22-2-32 2z" fill="#6c7bd9" stroke="#3a4380" stroke-width="1.2"/><path d="M47 28c5 1 7 5 7 9" fill="none" stroke="#3a4380" stroke-width="1.2"/><circle cx="54" cy="38" r="2.6" fill="#fff"/></g>
-    <ellipse class="p-ft" cx="23" cy="57" rx="4.5" ry="2.4" fill="#fff4e6" stroke="#5b4a3f" stroke-width="1.4"/><ellipse class="p-ft2" cx="41" cy="57" rx="4.5" ry="2.4" fill="#fff4e6" stroke="#5b4a3f" stroke-width="1.4"/>
-  </g></svg>`;
+// 小角色（全部原創）。共用：配件（傘、墨鏡、圍巾、睡帽）、眼睛位置 (25,40)/(39,40)
+const ACC_TOP = `<g class="p-umb"><path d="M10 22c2-14 42-14 44 0z" fill="#7DB6F9" stroke="#3a4a66" stroke-width="1.6"/><path d="M32 10v28" stroke="#3a4a66" stroke-width="1.8" stroke-linecap="round"/><path d="M10 22c4-3 7-3 11 0 4-3 7-3 11 0 4-3 7-3 11 0 4-3 7-3 11 0" fill="none" stroke="#3a4a66" stroke-width="1.4"/></g><ellipse cx="32" cy="60" rx="15" ry="2.6" fill="rgba(0,0,0,.22)"/>`;
+const EYES = (c = '#3b302a') => `<g class="p-eye"><ellipse cx="25" cy="40" rx="2.3" ry="2.8" fill="${c}"/><ellipse cx="39" cy="40" rx="2.3" ry="2.8" fill="${c}"/><circle cx="25.8" cy="39" r=".8" fill="#fff"/><circle cx="39.8" cy="39" r=".8" fill="#fff"/></g><path class="p-zzz" d="M22 41q3 2 6 0M36 41q3 2 6 0" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`;
+const ACC_FACE = `<g class="p-sun"><rect x="19" y="36.5" width="11" height="6.5" rx="3" fill="#2b2f3a"/><rect x="34" y="36.5" width="11" height="6.5" rx="3" fill="#2b2f3a"/><path d="M30 39h4" stroke="#2b2f3a" stroke-width="1.6"/></g>
+  <g class="p-scarf"><path d="M15 50c10 4 24 4 34 0l-1 4c-10 3-22 3-32 0z" fill="#ff8a7a" stroke="#a84d43" stroke-width="1.1"/><path d="M42 52l4 7-5 1-2-7z" fill="#ff8a7a" stroke="#a84d43" stroke-width="1.1"/></g>
+  <g class="p-cap"><path d="M16 30c4-12 26-14 32-2-10-3-22-2-32 2z" fill="#6c7bd9" stroke="#3a4380" stroke-width="1.2"/><path d="M47 28c5 1 7 5 7 9" fill="none" stroke="#3a4380" stroke-width="1.2"/><circle cx="54" cy="38" r="2.6" fill="#fff"/></g>`;
+const FEET = (f, s) => `<ellipse class="p-ft" cx="23" cy="57" rx="4.5" ry="2.4" fill="${f}" stroke="${s}" stroke-width="1.4"/><ellipse class="p-ft2" cx="41" cy="57" rx="4.5" ry="2.4" fill="${f}" stroke="${s}" stroke-width="1.4"/>`;
+const PETS = {
+  mochi: {name: '糰糰', desc: '軟軟的麻糬，頭上長葉子，個性溫和', speed: 70, out: .65,
+    lines: ['今天也辛苦了 ✨', '嘿嘿～', '要不要喝口水？💧', '我在巡邏 👀', '摸摸頭 ♡', '記得伸展一下 🙆', '有事都可以記在這裡喔 📒', '你今天很棒！'],
+    body: `<path d="M30 20c-1-5 2-9 7-10-1 5-3 8-7 10z" fill="#8fd18a" stroke="#4d7a4a" stroke-width="1.3"/><path d="M31 20c-3-3-7-3-9-1 3 2 6 2 9 1z" fill="#a9df9f" stroke="#4d7a4a" stroke-width="1.2"/>
+      <path d="M12 44c0-14 9-24 20-24s20 10 20 24c0 9-8 13-20 13S12 53 12 44z" fill="#fff4e6" stroke="#5b4a3f" stroke-width="1.8"/>${EYES()}
+      <ellipse cx="20" cy="46" rx="3.4" ry="2" fill="#ffb3b8" opacity=".75"/><ellipse cx="44" cy="46" rx="3.4" ry="2" fill="#ffb3b8" opacity=".75"/><path d="M30 45q2 2 4 0" fill="none" stroke="#3b302a" stroke-width="1.4" stroke-linecap="round"/>`, feet: FEET('#fff4e6', '#5b4a3f')},
+  bear: {name: '呼嚕熊', desc: '圓滾滾的可可熊，抱著小枕頭，最愛打盹', speed: 38, out: .3, lazy: true,
+    lines: ['呼……再睡五分鐘 😪', '肚子有點餓了', '今天慢慢來就好', '（抱緊枕頭）', '休息也是很重要的喔', '要不要一起躺一下？', '呼嚕嚕～'],
+    body: `<circle cx="17" cy="27" r="6" fill="#9a6a48" stroke="#4f3524" stroke-width="1.6"/><circle cx="47" cy="27" r="6" fill="#9a6a48" stroke="#4f3524" stroke-width="1.6"/><circle cx="17" cy="27" r="2.8" fill="#e8b9a0"/><circle cx="47" cy="27" r="2.8" fill="#e8b9a0"/>
+      <path d="M10 45c0-14 10-23 22-23s22 9 22 23c0 9-9 13-22 13S10 54 10 45z" fill="#9a6a48" stroke="#4f3524" stroke-width="1.8"/>
+      <ellipse cx="32" cy="51" rx="11" ry="6" fill="#d9a882" opacity=".7"/><ellipse cx="32" cy="45.5" rx="7" ry="4.6" fill="#ecd2bf" stroke="#4f3524" stroke-width="1.1"/><ellipse cx="32" cy="44" rx="2" ry="1.4" fill="#3a2418"/>
+      ${EYES('#2a1a10').replace(/ry="2.8"/g, 'ry="1.6"')}<rect x="38" y="49" width="16" height="10" rx="4" fill="#cfe3ff" stroke="#5a6f94" stroke-width="1.2"/><path d="M41 53h10" stroke="#5a6f94" stroke-width="1" stroke-dasharray="2 2"/>`, feet: FEET('#9a6a48', '#4f3524')},
+  fox: {name: '跳跳狐', desc: '橘色小狐狸，走路蹦蹦跳跳，晴天尾巴會冒星星', speed: 105, out: .8, hop: true,
+    lines: ['出發囉！🦊', '跑一圈回來了～', '今天要做什麼？', '衝衝衝！', '我跳得很高喔', '耶！', '我們一起加油 ✨'],
+    body: `<path d="M48 52c10-2 14-12 9-20-2 8-6 11-12 12z" fill="#ff9a4d" stroke="#8a4320" stroke-width="1.5"/><path d="M57 32c-1 4-3 6-6 7 3 1 6-1 7-4z" fill="#fff6ea"/>
+      <path d="M15 29l3-12 9 7zM49 29l-3-12-9 7z" fill="#ff9a4d" stroke="#8a4320" stroke-width="1.5" stroke-linejoin="round"/><path d="M18 22l1-3 3 3zM46 22l-1-3-3 3z" fill="#5a2a14"/>
+      <path d="M12 44c0-13 9-22 20-22s20 9 20 22c0 9-8 13-20 13S12 53 12 44z" fill="#ff9a4d" stroke="#8a4320" stroke-width="1.8"/>
+      <path d="M14 46c4 8 32 8 36 0-4 7-12 10-18 10s-14-3-18-10z" fill="#fff6ea"/><path d="M22 44c3 4 7 5 10 5s7-1 10-5c-2 6-6 8-10 8s-8-2-10-8z" fill="#fff6ea"/>${EYES('#2a160a')}<ellipse cx="32" cy="46" rx="1.8" ry="1.3" fill="#2a160a"/>`, feet: FEET('#5a2a14', '#3a1a0a')},
+  pup: {name: '麻吉', desc: '奶茶色小狗，垂耳朵、尾巴捲捲，最黏人', speed: 80, out: .7,
+    lines: ['汪！今天也要陪你 🐾', '摸我摸我～', '我會乖乖看家', '你回來啦！', '（搖尾巴）', '我們去散步好不好？', '有我在喔'],
+    body: `<path d="M48 48c6-1 8-5 6-9-1 3-3 4-5 4" fill="none" stroke="#8a5a34" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M12 44c0-14 9-23 20-23s20 9 20 23c0 9-8 13-20 13S12 53 12 44z" fill="#ecc89a" stroke="#6d4a2c" stroke-width="1.8"/>
+      <path d="M14 28c-6 2-7 12-3 18 4-2 6-9 7-15z" fill="#a8743f" stroke="#6d4a2c" stroke-width="1.4"/><path d="M50 28c6 2 7 12 3 18-4-2-6-9-7-15z" fill="#a8743f" stroke="#6d4a2c" stroke-width="1.4"/>
+      <ellipse cx="32" cy="46" rx="8" ry="5.4" fill="#fbecd6"/>${EYES('#2b1d12')}<ellipse cx="32" cy="44.5" rx="2.2" ry="1.6" fill="#2b1d12"/><path d="M32 46v2M29 48q3 2 6 0" fill="none" stroke="#2b1d12" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="20" cy="46" rx="3" ry="1.8" fill="#ffb3b8" opacity=".6"/><ellipse cx="44" cy="46" rx="3" ry="1.8" fill="#ffb3b8" opacity=".6"/>`, feet: FEET('#ecc89a', '#6d4a2c')}
+};
+const petSvg = (id, size = 56) => { const P = PETS[id] || PETS.mochi; return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${ACC_TOP}<g class="p-body">${P.body}${ACC_FACE}${P.feet}</g><g class="p-spark"><path d="M58 30l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#ffe27a"/><path d="M6 24l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="#ffe27a"/></g></svg>`; };
+const petId = () => { const v = pref('pet'); return v === 'none' ? 'none' : PETS[v] ? v : 'mochi'; };
+const PET_IDLE_DEF = PETS.mochi.lines;
 function homeHtml(kind, night) {   // 天氣卡中間的小窩：蘑菇屋、草地，跟著天氣變化
   const flowers = [12, 30, 63, 78, 90].map((x, i) => `<i class="hm-fl" style="left:${x}%;--d:${i * .7}s;background:${['#ffb3c7', '#ffe08a', '#b9a6ff', '#ffb3c7', '#9fd8ff'][i]}"></i>`).join('');
   const puddles = kind === 'rain' || kind === 'storm' ? '<i class="hm-pd" style="left:22%"></i><i class="hm-pd" style="left:70%;width:44px"></i>' : '';
@@ -822,18 +853,21 @@ function homeHtml(kind, night) {   // 天氣卡中間的小窩：蘑菇屋、草
 }
 const PET = {x: -99, y: -99, tx: 0, ty: 0, mode: 'home', dir: 1, raf: 0, last: 0, timer: 0, drag: null, said: 0, vis: false};
 const petEl = $('#pet'), petI = $('#pet-i'), petB = $('#pet-b');
-petI.innerHTML = PET_SVG;
+let petCur = '';
+function petApply() { const id = petId(); if (id === petCur) return; petCur = id; if (id !== 'none') petI.innerHTML = petSvg(id); petEl.dataset.pet = id; }
+petApply();
 function petLook() {
   const c = wxData && wxData.current, h = new Date().getHours(), night = h < 6 || h >= 18;
   const k = c ? wxKind(c.weather_code, night) : '', t = c ? c.temperature_2m : 22;
   petEl.classList.toggle('umb', (k === 'rain' || k === 'storm') && PET.mode !== 'home');
   petEl.classList.toggle('shades', k === 'sun' && !night);
+  petEl.classList.toggle('spark', k === 'sun' && !night && petCur === 'fox');
   petEl.classList.toggle('scarf', t < 17);
   petEl.classList.toggle('cap', h >= 22 || h < 6);
-  petEl.classList.toggle('sleep', (h >= 23 || h < 6) && PET.mode === 'home');
+  petEl.classList.toggle('sleep', ((h >= 23 || h < 6) || (petCur === 'bear' && Math.random() < .5)) && PET.mode === 'home');
 }
 function petHome() { const s = $('#pet-spot'); if (!s) return null; const r = s.getBoundingClientRect(); return r.width || r.height ? {x: r.left - 28, y: r.top - 50, r} : null; }
-function petCanShow() { return current === 'today' && !pageCur && !document.body.classList.contains('nb-out') && !$('#sheet').classList.contains('show') && !$('#drawer').classList.contains('show') && !$('#td-stack').style.display && $('#wx').style.display !== 'none'; }
+function petCanShow() { petApply(); return petCur !== 'none' && current === 'today' && !pageCur && !document.body.classList.contains('nb-out') && !$('#sheet').classList.contains('show') && !$('#drawer').classList.contains('show') && !$('#td-stack').style.display && $('#wx').style.display !== 'none'; }
 function petPlace() { petEl.style.transform = `translate(${PET.x}px,${PET.y}px)`; petI.style.transform = `scaleX(${PET.dir})`; }
 function petMove(tx, ty, then) {
   PET.tx = tx; PET.ty = ty; PET.then = then; petEl.classList.add('walk');
@@ -842,7 +876,7 @@ function petMove(tx, ty, then) {
 function petStep(now) {
   const dt = Math.min(.05, (now - PET.last) / 1000); PET.last = now;
   if (PET.mode === 'home' && !PET.drag) { const hm = petHome(); if (hm) { PET.tx = hm.x; PET.ty = hm.y; } }
-  const dx = PET.tx - PET.x, dy = PET.ty - PET.y, d = Math.hypot(dx, dy), sp = 70 * dt;
+  const dx = PET.tx - PET.x, dy = PET.ty - PET.y, d = Math.hypot(dx, dy), sp = ((PETS[petCur] || PETS.mochi).speed) * dt;
   if (Math.abs(dx) > 2) PET.dir = dx < 0 ? -1 : 1;
   if (d <= sp || PET.drag) { if (!PET.drag) { PET.x = PET.tx; PET.y = PET.ty; } petEl.classList.remove('walk'); petPlace(); PET.raf = 0; const f = PET.then; PET.then = null; if (f) f(); return; }
   PET.x += dx / d * sp; PET.y += dy / d * sp; petPlace();
@@ -859,7 +893,7 @@ function petPlan() {
     if (!PET.vis || PET.drag) return petPlan();
     const W = innerWidth, H = innerHeight;
     if (PET.mode === 'home') {
-      if (night || Math.random() < .35) return petPlan();   // 半夜在家睡覺
+      if (night || Math.random() > (PETS[petCur] || PETS.mochi).out) return petPlan();   // 半夜在家睡覺
       PET.mode = 'out'; petLook(); petEl.classList.add('out');
       const n = 1 + Math.floor(Math.random() * 3);
       const go = k => { if (!k) { const hm = petHome(); if (!hm || hm.r.bottom < 0 || hm.r.top > H) return petPlan(); return petMove(hm.x, hm.y, () => { PET.mode = 'home'; petEl.classList.remove('out'); petLook(); petPlan(); }); }
@@ -870,7 +904,7 @@ function petPlan() {
 }
 function petSay(force) {
   const ms = ctxMsgs().filter(m => m.k !== 'rain' || PET.mode === 'out');
-  let m = ms.length && (force || Math.random() < .6) ? ms[Math.floor(Math.random() * Math.min(2, ms.length))] : {t: PET_IDLE[Math.floor(Math.random() * PET_IDLE.length)]};
+  let m = ms.length && (force || Math.random() < .6) ? ms[Math.floor(Math.random() * Math.min(2, ms.length))] : {t: (PETS[petCur] || PETS.mochi).lines[Math.floor(Math.random() * (PETS[petCur] || PETS.mochi).lines.length)]};
   if (force === 'first' && ms.length) m = ms[0];
   petB.textContent = m.t; petB._act = m.act || null; petB.classList.toggle('act', !!m.act);
   petB.classList.remove('show'); void petB.offsetWidth; petB.classList.add('show');

@@ -1,0 +1,189 @@
+// 我的記事本：資料存在自己 Google 雲端硬碟的一份試算表「我的記事本（App 資料）」
+// 登入方式沿用韭菜紀錄（導向式 Google 登入、drive.file 權限：App 只看得到自己建立的檔案）
+// Claude 會直接在這份試算表新增、修改列，所以每次寫入前都先重新讀一次，用 id 找到那一列再改，不會蓋掉 Claude 剛寫的東西
+(function () {
+  'use strict';
+  const CLIENT_ID = window.NB_CLIENT_ID || '';
+  const ALLOW = (window.NB_ALLOW || []).map(s => s.toLowerCase());
+  const SCOPE = 'https://www.googleapis.com/auth/drive.file openid email profile';
+  const TK = 'nbGTok', FK = 'nbGFile', SK = 'nbGState', MK = 'nbGMe', CK = 'nbCache';
+  const TITLE = '我的記事本（App 資料）';
+  const SHEETS = {
+    events: {name: '行程', cols: ['id', 'date', 'time', 'title', 'type', 'course', 'note', 'link', 'done', 'source', 'updated'],
+      head: ['id', '日期', '時間', '標題', '類型', '課程／分類', '備註', '連結', '完成', '來源', '更新時間']},
+    notes: {name: '筆記', cols: ['id', 'title', 'course', 'tags', 'body', 'pinned', 'source', 'updated'],
+      head: ['id', '標題', '分類', '標籤', '內容', '置頂', '來源', '更新時間']},
+    tools: {name: '工具', cols: ['id', 'name', 'desc', 'url', 'updated'],
+      head: ['id', '名稱', '說明', '網址', '更新時間']}
+  };
+  const LS = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }};
+  const err = m => { throw new Error(m); };
+  const pad = n => String(n).padStart(2, '0');
+
+  // ---------- 登入 ----------
+  const redirectUri = () => location.origin + location.pathname;
+  function getTok() { try { const o = JSON.parse(LS.get(TK) || 'null'); return o && o.t ? o : null; } catch (e) { return null; } }
+  function signIn(opt) {
+    opt = opt || {};
+    if (!CLIENT_ID) err('尚未設定 Google 登入');
+    const st = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    LS.set(SK, JSON.stringify({s: st, silent: !!opt.silent}));
+    const tok = getTok();
+    const p = new URLSearchParams({client_id: CLIENT_ID, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, include_granted_scopes: 'true', state: st});
+    if (opt.silent) p.set('prompt', 'none'); else if (opt.select) p.set('prompt', 'select_account');
+    if (tok && tok.email) p.set('login_hint', tok.email);
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p.toString();
+    return new Promise(() => {});
+  }
+  function takeRedirect() {
+    if (!/access_token=|error=/.test(location.hash)) return null;
+    const h = new URLSearchParams(location.hash.slice(1));
+    let st = null; try { st = JSON.parse(LS.get(SK) || 'null'); } catch (e) {}
+    LS.set(SK, null);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!st || h.get('state') !== st.s) return {error: '登入狀態不符，請再試一次'};
+    if (h.get('error')) return {error: h.get('error'), silent: st.silent};
+    const old = getTok();
+    LS.set(TK, JSON.stringify({t: h.get('access_token'), exp: Date.now() + (+h.get('expires_in') || 3600) * 1000 - 60e3, email: old ? old.email : ''}));
+    return {ok: true, silent: !!st.silent};
+  }
+  async function ensureTok() {
+    const t = getTok();
+    if (t && t.exp > Date.now()) return t.t;
+    if (!t) err('請先登入 Google');
+    return signIn({silent: true});
+  }
+  function signOut() {
+    const t = getTok();
+    if (t && t.t) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t.t), {method: 'POST'}).catch(() => {});
+    [TK, FK, MK, CK].forEach(k => LS.set(k, null)); FILE = null;
+  }
+  async function gapi(url, opt) {
+    opt = opt || {};
+    const tok = await ensureTok();
+    const r = await fetch(url, {method: opt.method || 'GET', headers: Object.assign({Authorization: 'Bearer ' + tok}, opt.body ? {'Content-Type': 'application/json'} : {}),
+      body: opt.body ? JSON.stringify(opt.body) : undefined});
+    if (r.status === 401) { const t = getTok(); if (t) { t.exp = 0; LS.set(TK, JSON.stringify(t)); } return signIn({silent: true}); }
+    if (r.status === 204) return null;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status === 404 && opt.file) { LS.set(FK, null); FILE = null; }
+      err(r.status === 429 ? 'Google 忙碌中，請稍後再試' : String((j.error && (j.error.message || j.error)) || ('HTTP ' + r.status)));
+    }
+    return j;
+  }
+  async function me(force) {
+    let m = null; try { m = JSON.parse(LS.get(MK) || 'null'); } catch (e) {}
+    if (m && !force && Date.now() - (m.at || 0) < 864e5) return m;
+    const u = await gapi('https://openidconnect.googleapis.com/v1/userinfo');
+    m = {email: (u.email || '').toLowerCase(), name: u.name || u.given_name || '', picture: u.picture || '', at: Date.now()};
+    LS.set(MK, JSON.stringify(m));
+    const o = getTok(); if (o) { o.email = m.email; LS.set(TK, JSON.stringify(o)); }
+    return m;
+  }
+  const allowed = email => !ALLOW.length || ALLOW.includes(String(email || '').toLowerCase());
+
+  // ---------- 資料檔 ----------
+  let FILE = null;   // {id, sid:{events:sheetId,...}}
+  async function sheetIds(id) {
+    const meta = await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + id + '?fields=sheets.properties', {file: true});
+    const sid = {};
+    meta.sheets.forEach(s => { for (const k in SHEETS) if (SHEETS[k].name === s.properties.title) sid[k] = s.properties.sheetId; });
+    return sid;
+  }
+  async function findFile() {
+    if (FILE) return FILE;
+    let id = LS.get(FK);
+    if (!id) {
+      const q = encodeURIComponent("appProperties has { key='nbApp' and value='1' } and trashed=false and mimeType='application/vnd.google-apps.spreadsheet'");
+      const r = await gapi('https://www.googleapis.com/drive/v3/files?q=' + q + '&orderBy=createdTime&fields=files(id)&spaces=drive');
+      id = r.files && r.files.length ? r.files[0].id : await createFile();
+      LS.set(FK, id);
+    }
+    FILE = {id, sid: await sheetIds(id)};
+    return FILE;
+  }
+  async function createFile() {
+    const f = await gapi('https://www.googleapis.com/drive/v3/files?fields=id', {method: 'POST', body: {name: TITLE,
+      mimeType: 'application/vnd.google-apps.spreadsheet', appProperties: {nbApp: '1'}}});
+    const meta = await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + f.id + '?fields=sheets.properties');
+    const first = meta.sheets[0].properties.sheetId;
+    await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + f.id + ':batchUpdate', {method: 'POST', body: {requests: [
+      {updateSheetProperties: {properties: {sheetId: first, title: '行程', gridProperties: {frozenRowCount: 1}}, fields: 'title,gridProperties.frozenRowCount'}},
+      {addSheet: {properties: {title: '筆記', gridProperties: {frozenRowCount: 1}}}},
+      {addSheet: {properties: {title: '工具', gridProperties: {frozenRowCount: 1}}}},
+      {addSheet: {properties: {title: '說明'}}}]}});
+    await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + f.id + '/values:batchUpdate', {method: 'POST', body: {valueInputOption: 'RAW', data: [
+      {range: '行程!A1', values: [SHEETS.events.head]},
+      {range: '筆記!A1', values: [SHEETS.notes.head]},
+      {range: '工具!A1', values: [SHEETS.tools.head]},
+      {range: '說明!A1', values: [
+        ['這份試算表由「我的記事本」App 建立，存你的行程、筆記和工具連結。Claude 也會直接在這裡新增、修改列。'],
+        ['格式（Claude 寫入時照這個）：每列一筆，第一欄 id 要獨一無二（例如 c-20261210-1）。'],
+        ['行程：日期 YYYY-MM-DD；時間 HH:MM 或留空＝整天；類型＝作業／考試／課程／活動／公告／股票／寶可夢／其他；完成＝TRUE 或 FALSE；來源＝手動、Claude、Gmail 等。'],
+        ['筆記：標籤用逗號分隔；置頂＝TRUE 或 FALSE。工具：網址要 https 開頭。更新時間＝毫秒時間戳記。'],
+        ['不要改分頁名稱、不要刪第一列標題。']]}]}});
+    return f.id;
+  }
+
+  // ---------- 讀寫 ----------
+  const toObj = (k, row) => {
+    const o = {}; SHEETS[k].cols.forEach((c, i) => { o[c] = row[i] === undefined ? '' : String(row[i]); });
+    if (k === 'events') { o.done = /^(true|1|是|v|✓)$/i.test(o.done); o.date = normDate(o.date); }
+    if (k === 'notes') { o.pinned = /^(true|1|是|v|✓)$/i.test(o.pinned); o.tags = o.tags ? o.tags.split(/[,，]/).map(s => s.trim()).filter(Boolean) : []; }
+    o.updated = +o.updated || 0;
+    return o;
+  };
+  const toRow = (k, o) => SHEETS[k].cols.map(c => {
+    const v = o[c];
+    if (c === 'tags') return (v || []).join(', ');
+    if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    return v === undefined || v === null ? '' : String(v);
+  });
+  function normDate(v) {
+    const s = String(v || '').trim();
+    const m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : s;
+  }
+  const lastCol = k => String.fromCharCode(64 + SHEETS[k].cols.length);
+  async function loadAll() {
+    const F = await findFile();
+    const ranges = Object.keys(SHEETS).map(k => 'ranges=' + encodeURIComponent(SHEETS[k].name + '!A2:' + lastCol(k))).join('&');
+    const r = await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + '/values:batchGet?' + ranges + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING', {file: true});
+    const out = {};
+    Object.keys(SHEETS).forEach((k, i) => {
+      const vals = (r.valueRanges[i] && r.valueRanges[i].values) || [];
+      out[k] = vals.filter(row => row && row[0]).map(row => toObj(k, row));
+    });
+    LS.set(CK, JSON.stringify(out));
+    return out;
+  }
+  function cached() { try { return JSON.parse(LS.get(CK) || 'null'); } catch (e) { return null; } }
+  async function rowOf(k, id) {   // 寫入前重新找這筆在第幾列（Claude 可能剛新增過）
+    const F = await findFile();
+    const r = await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + '/values/' + encodeURIComponent(SHEETS[k].name + '!A2:A'), {file: true});
+    const ids = (r.values || []).map(x => String(x[0] || ''));
+    const i = ids.indexOf(String(id));
+    return i < 0 ? -1 : i + 2;
+  }
+  async function put(k, o) {
+    const F = await findFile();
+    o.updated = Date.now();
+    const row = await rowOf(k, o.id), name = SHEETS[k].name;
+    if (row > 0) await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + '/values/' + encodeURIComponent(name + '!A' + row + ':' + lastCol(k) + row) + '?valueInputOption=RAW',
+      {method: 'PUT', file: true, body: {values: [toRow(k, o)]}});
+    else await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + '/values/' + encodeURIComponent(name + '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
+      {method: 'POST', file: true, body: {values: [toRow(k, o)]}});
+  }
+  async function del(k, id) {
+    const F = await findFile();
+    const row = await rowOf(k, id);
+    if (row < 0) return;
+    await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + ':batchUpdate', {method: 'POST', file: true, body: {requests: [
+      {deleteDimension: {range: {sheetId: F.sid[k], dimension: 'ROWS', startIndex: row - 1, endIndex: row}}}]}});
+  }
+  const fileUrl = () => FILE ? 'https://docs.google.com/spreadsheets/d/' + FILE.id + '/edit' : '';
+
+  window.NB = {signIn, signOut, takeRedirect, signedIn: () => !!getTok(), me, allowed, loadAll, cached, put, del, fileUrl, ready: () => !!CLIENT_ID};
+})();

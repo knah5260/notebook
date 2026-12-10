@@ -231,3 +231,6 @@ body.nb-dopen #v-today{transform:translateX(var(--dw,300px))}
 .nb-pet[data-pet="fox"].walk .p-body{animation:phop .36s cubic-bezier(.3,0,.5,1) infinite}
 .nb-pet[data-pet="bear"].walk .p-body{animation:pwalk .7s ease-in-out infinite}
 @keyframes phop{0%,100%{transform:translateY(0) scale(1.04,.96)}50%{transform:translateY(-9px) scale(.97,1.03)}}
+.nb-pet[data-pet="bagfox"]:not(.walk) .p-body{animation:pswing 2.6s ease-in-out infinite;transform-origin:32px 16px}
+.nb-pet[data-pet="bagfox"] .p-cap{transform:translateY(-4px)}
+@keyframes pswing{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}

@@ -818,6 +818,9 @@ body.nb-dopen #v-today{transform:translateX(var(--dw,300px))}
 .nb-pet[data-pet="fox"].walk .p-body{animation:phop .36s cubic-bezier(.3,0,.5,1) infinite}
 .nb-pet[data-pet="bear"].walk .p-body{animation:pwalk .7s ease-in-out infinite}
 @keyframes phop{0%,100%{transform:translateY(0) scale(1.04,.96)}50%{transform:translateY(-9px) scale(.97,1.03)}}
+.nb-pet[data-pet="bagfox"]:not(.walk) .p-body{animation:pswing 2.6s ease-in-out infinite;transform-origin:32px 16px}
+.nb-pet[data-pet="bagfox"] .p-cap{transform:translateY(-4px)}
+@keyframes pswing{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
 </style>
 <script>
 // 主題：跟隨系統（深色模式／淺色模式）、固定一個、或輪播（每次打開隨機一個）。記在這台裝置。
@@ -1058,11 +1061,11 @@ window.ZQ_THEMES = [
 window.NB_CLIENT_ID = '853599421618-ht8fbomf0te15scdv98kc2rmunv4j0v6.apps.googleusercontent.com';   // 跟韭菜紀錄共用同一個 Google 登入用戶端
 window.NB_ALLOW = ['wuhank970625@gmail.com'];   // 只有這些 Google 帳號能用
 </script>
-<script src="api.js?v=2.0.0"></script>
-<script src="lg.js?v=2.0.0"></script>
+<script src="api.js?v=2.1.0"></script>
+<script src="lg.js?v=2.1.0"></script>
 <script>
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -1792,6 +1795,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.1.0', '2026-12-11 03:10', ['新增小角色「書包狐」：照書包上的狐狸娃娃做的']],
   ['2.0.0', '2026-12-11 03:00', ['新增小角色設定：糰糰、呼嚕熊、跳跳狐、麻吉，隨心情換（側邊欄 → 小角色）；每隻走路速度、出門頻率、說的話都不同']],
   ['1.9.0', '2026-12-11 02:40', ['今天頁的問候會依天氣、考試、待辦和時間變化', '今日花費卡加上「午餐／晚餐／飲品」快速記帳，點了再填金額', '新增小角色「糰糰」在今天頁自由走動，會依天氣換裝、提醒還沒記帳或還沒做完的事，點牠會說話、可以拖著走', '修正天氣卡逐時預報被雲層蓋住']],
   ['1.8.0', '2026-12-11 02:10', ['筆記改成像備忘錄：只列標題，點一下從下方彈出完整內容，再點標題收回']],
@@ -1990,6 +1994,18 @@ const PETS = {
       <path d="M15 29l3-12 9 7zM49 29l-3-12-9 7z" fill="#ff9a4d" stroke="#8a4320" stroke-width="1.5" stroke-linejoin="round"/><path d="M18 22l1-3 3 3zM46 22l-1-3-3 3z" fill="#5a2a14"/>
       <path d="M12 44c0-13 9-22 20-22s20 9 20 22c0 9-8 13-20 13S12 53 12 44z" fill="#ff9a4d" stroke="#8a4320" stroke-width="1.8"/>
       <path d="M14 46c4 8 32 8 36 0-4 7-12 10-18 10s-14-3-18-10z" fill="#fff6ea"/><path d="M22 44c3 4 7 5 10 5s7-1 10-5c-2 6-6 8-10 8s-8-2-10-8z" fill="#fff6ea"/>${EYES('#2a160a')}<ellipse cx="32" cy="46" rx="1.8" ry="1.3" fill="#2a160a"/>`, feet: FEET('#5a2a14', '#3a1a0a')},
+  bagfox: {name: '書包狐', desc: '書包上掛的那隻小狐狸，頭上還有吊環，長長的腿晃來晃去', speed: 75, out: .7, hop: false,
+    lines: ['我一直掛在你書包上喔 🎒', '今天也一起去上課吧', '晃～晃～', '（腳在空中踢踢）', '有我陪你，不怕！', '要帶我出門喔', '書包有沒有帶齊？'],
+    body: `<circle cx="32" cy="15" r="3.4" fill="none" stroke="#b8bcc6" stroke-width="1.6"/><path d="M32 18.4v4" stroke="#b8bcc6" stroke-width="1.6"/>
+      <path d="M17 50c-7 3-8 10-4 13 3-3 5-7 6-11z" fill="#f07a1f" stroke="#9a4310" stroke-width="1.3"/>
+      <path d="M17 31l-1-10 9 5zM47 31l1-10-9 5z" fill="#f07a1f" stroke="#9a4310" stroke-width="1.5" stroke-linejoin="round"/><path d="M18 29l-.5-5.5 4.5 2.8zM46 29l.5-5.5-4.5 2.8z" fill="#8a5a3a"/>
+      <ellipse cx="32" cy="38" rx="17" ry="14" fill="#f07a1f" stroke="#9a4310" stroke-width="1.8"/>
+      <path d="M17 42c3 8 9 11 15 11s12-3 15-11c-4 4-9 5-15 5s-11-1-15-5z" fill="#fff3dc"/><ellipse cx="32" cy="45" rx="10" ry="7.5" fill="#fff3dc"/>
+      <g class="p-eye"><path d="M23 37.5q2.2 1.6 4.4 0M36.6 37.5q2.2 1.6 4.4 0" fill="none" stroke="#2a1a10" stroke-width="1.6" stroke-linecap="round"/></g><path class="p-zzz" d="M23 38.5q2.2-1.4 4.4 0M36.6 38.5q2.2-1.4 4.4 0" fill="none" stroke="#2a1a10" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M29 41.5c1.5-1.2 4.5-1.2 6 0-.6 2-1.8 3-3 3s-2.4-1-3-3z" fill="#1e1a1a"/><path d="M32 44.5v2.5" stroke="#3b2a20" stroke-width="1.1" stroke-linecap="round"/>
+      <path d="M21 51c-3 2-5 5-5 8M43 51c3 2 5 5 5 8" fill="none" stroke="#f07a1f" stroke-width="3.6" stroke-linecap="round"/>
+      <ellipse cx="32" cy="55.5" rx="7.5" ry="5" fill="#fff3dc" stroke="#9a4310" stroke-width="1.1"/>`,
+    feet: `<path class="p-ft" d="M28 59v4" stroke="#f07a1f" stroke-width="4" stroke-linecap="round"/><path class="p-ft2" d="M36 59v4" stroke="#f07a1f" stroke-width="4" stroke-linecap="round"/>`},
   pup: {name: '麻吉', desc: '奶茶色小狗，垂耳朵、尾巴捲捲，最黏人', speed: 80, out: .7,
     lines: ['汪！今天也要陪你 🐾', '摸我摸我～', '我會乖乖看家', '你回來啦！', '（搖尾巴）', '我們去散步好不好？', '有我在喔'],
     body: `<path d="M48 48c6-1 8-5 6-9-1 3-3 4-5 4" fill="none" stroke="#8a5a34" stroke-width="2.4" stroke-linecap="round"/>

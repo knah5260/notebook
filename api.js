@@ -20,7 +20,9 @@
     spend: {name: '記帳', cols: ['id', 'date', 'cat', 'item', 'amount', 'note', 'source', 'updated'],
       head: ['id', '日期', '類別', '項目', '金額', '備註', '來源', '更新時間']},
     brief: {name: '摘要', cols: ['id', 'date', 'body', 'updated'],
-      head: ['id', '日期', '內容', '更新時間']}
+      head: ['id', '日期', '內容', '更新時間']},
+    prefs: {name: '設定', cols: ['id', 'value', 'updated'],
+      head: ['項目', '內容', '更新時間']}
   };
   const LS = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }};
@@ -133,6 +135,7 @@
       {addSheet: {properties: {title: '工具', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '記帳', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '摘要', gridProperties: {frozenRowCount: 1}}}},
+      {addSheet: {properties: {title: '設定', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '說明'}}}]}});
     await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + f.id + '/values:batchUpdate', {method: 'POST', body: {valueInputOption: 'RAW', data: [
       {range: '行程!A1', values: [SHEETS.events.head]},
@@ -141,10 +144,11 @@
       {range: '工具!A1', values: [SHEETS.tools.head]},
       {range: '記帳!A1', values: [SHEETS.spend.head]},
       {range: '摘要!A1', values: [SHEETS.brief.head]},
+      {range: '設定!A1', values: [SHEETS.prefs.head]},
       {range: '說明!A1', values: [
         ['這份試算表由「我的記事本」App 建立，存你的行程、筆記和工具連結。Claude 也會直接在這裡新增、修改列。'],
         ['格式（Claude 寫入時照這個）：每列一筆，第一欄 id 要獨一無二（例如 c-20261210-1）。'],
-        ['行程：日期 YYYY-MM-DD；時間 HH:MM 或留空＝整天；類型＝作業／考試／課程／活動／公告／股票／寶可夢／其他；完成＝TRUE 或 FALSE；來源＝手動、Claude、Gmail 等。'],
+        ['行程：日期 YYYY-MM-DD；時間 HH:MM 或留空＝整天；類型＝作業／考試／課程／活動／公告／股票／其他；完成＝TRUE 或 FALSE；來源＝手動、Claude、Gmail 等。'],
         ['筆記：標籤用逗號分隔；置頂＝TRUE 或 FALSE。工具：網址要 https 開頭。更新時間＝毫秒時間戳記。'],
         ['待辦：期限 YYYY-MM-DD 或空白；完成、重要＝TRUE 或 FALSE。'],
         ['工具＝App 裡的捷徑（圖示是縮小過的 JPEG data URL）。記帳：日期 YYYY-MM-DD、類別＝三餐／交通／飲料／房租／日用／其他、金額為數字。'],

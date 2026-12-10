@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -14,6 +14,20 @@ const APPUI = (navigator.standalone === true || matchMedia('(display-mode: stand
 window.ZQ_APPUI = APPUI;
 window.zqSegShift = window.zqSegHold = window.zqSegPause = () => {};
 if (APPUI) document.body.classList.add('ntab', 'pwa');
+// iOS 26.0 的 bug：主畫面 App 裡 position:fixed 的全螢幕容器高度會算錯（少了底部一截，Safari 26.1 才修），
+// 導航列就被切掉、底下露出黑邊。改成不用 fixed，直接用螢幕實際高度把畫面撐滿。
+(function () {
+  const sa = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (!sa || !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1)) return;
+  const root = document.documentElement;
+  root.classList.add('nb-sa');
+  const fit = () => {
+    const land = matchMedia('(orientation: landscape)').matches, sw = screen.width, sh = screen.height;
+    const H = Math.max(innerHeight, land ? Math.min(sw, sh) : Math.max(sw, sh));
+    root.style.setProperty('--appH', H + 'px');
+  };
+  fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
+})();
 
 document.body.style.setProperty('--gtint', '#7DB6F9');
 let toastT;
@@ -90,7 +104,7 @@ const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
 const safeImg = u => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u || '')) ? String(u) : '';
 const uid = () => 'a-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const money = n => '$' + Math.round(n || 0).toLocaleString('en-US');
-const KEYS = ['events', 'todos', 'notes', 'tools', 'spend', 'brief'];
+const KEYS = ['events', 'todos', 'notes', 'tools', 'spend', 'brief', 'prefs'];
 let S = {}, tlEdit = false, sel = today(), month = parse(today()), smonth = parse(today()), tf = '全部', nf = '全部', tk = 'open', ME = null, loading = false, pageCur = null;
 month.setDate(1); smonth.setDate(1);
 const norm = d => { const o = {}; KEYS.forEach(k => { o[k] = ((d && d[k]) || []).filter(x => !(k === 'events' && x.type === '寶可夢')); }); return o; };
@@ -207,19 +221,57 @@ function renderSpendCard() {
 }
 const HOME = [['wx', '天氣'], ['brief', 'Claude 摘要'], ['settle', '交割提醒（韭菜紀錄）'], ['spend', '今日花費'], ['events', '今天的行程'], ['todos', '今天的待辦']];
 function homeSet() { let o = {}; try { o = JSON.parse(localStorage.getItem('nbHome') || '{}'); } catch (e) {} HOME.forEach(([k]) => { if (o[k] === undefined) o[k] = true; }); return o; }
+function homeOrder() {   // 今天頁區塊的排列順序（側邊欄 → 今天頁顯示 可以調）
+  let a = []; try { a = JSON.parse(localStorage.getItem('nbHomeOrder') || '[]'); } catch (e) {}
+  a = a.filter(k => HOME.some(h => h[0] === k)); HOME.forEach(([k]) => { if (!a.includes(k)) a.push(k); });
+  return a;
+}
+// ---------- 個人資料：自訂頭像和名字（存在試算表「設定」分頁，iPhone、iPad 都同步）----------
+const pref = k => ((S.prefs || []).find(x => x.id === k) || {}).value || '';
+function prof() { return {name: pref('name') || (ME && ME.name) || '', pic: pref('avatar') || (ME && ME.picture) || ''}; }
+function renderMe() {
+  const p = prof(), im = p.pic ? `<img alt="" referrerpolicy="no-referrer" src="${esc(p.pic)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : esc((p.name || '我').slice(0, 1));
+  $('#dr-av').innerHTML = im; $('#dr-name').textContent = p.name || '我的記事本';
+}
+function editMe() {
+  const p = prof();
+  let pic = pref('avatar'), useG = !pic;
+  const av = () => { const u = pic || (useG && ME && ME.picture) || ''; return u ? `<img alt="" referrerpolicy="no-referrer" src="${esc(u)}">` : esc(($('#me-name') ? $('#me-name').value : p.name || '我').slice(0, 1) || '我'); };
+  openSheet(`<div class="row"><h2 style="margin:0">個人資料</h2><button class="link" id="me-x">取消</button></div>
+    <div class="col" style="gap:12px;align-items:center"><span class="avatar nb-meav" id="me-av">${av()}</span>
+    <div class="row" style="gap:8px;justify-content:center"><label class="small nb-fbtn">換照片<input type="file" accept="image/*" id="me-file" style="display:none"></label><button type="button" class="small" id="me-g">用 Google 頭像</button></div></div>
+    <div class="form"><label><span>名字</span><input id="me-name" type="text" maxlength="20" value="${esc(p.name)}" placeholder="${esc((ME && ME.name) || '你的名字')}"></label></div>
+    <span class="note">名字和頭像存在你的資料試算表，iPhone、iPad 都會同步。</span>
+    <button class="primary" id="me-ok">儲存</button>`);
+  const upd = () => { $('#me-av').innerHTML = av(); };
+  $('#me-x').onclick = closeSheet;
+  $('#me-g').onclick = () => { pic = ''; useG = true; upd(); };
+  $('#me-name').oninput = upd;
+  $('#me-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) cropIcon(f, out => { if (out) { pic = out; useG = false; upd(); } }, true); };
+  $('#me-ok').onclick = async () => {
+    const nm = $('#me-name').value.trim();
+    closeSheet();
+    const old = {name: pref('name'), avatar: pref('avatar')};
+    if (nm !== old.name) await save('prefs', {id: 'name', value: nm});
+    if (pic !== old.avatar) await save('prefs', {id: 'avatar', value: pic});
+    renderMe(); rToday(); toast('已更新個人資料', 1400);
+  };
+}
 function rToday() {
-  const d = new Date(), hr = d.getHours(), hs = homeSet();
+  const d = new Date(), hr = d.getHours(), hs = homeSet(), nm = prof().name;
   $('#td-hi').textContent = hr < 5 ? '夜深了' : hr < 11 ? '早安' : hr < 14 ? '午安' : hr < 18 ? '下午好' : '晚安';
-  $('#td-sub').textContent = `${ME && ME.name ? ME.name + '・' : ''}${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${WK[d.getDay()]}`;
+  $('#td-sub').textContent = `${nm ? nm + '・' : ''}${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${WK[d.getDay()]}`;
+  const stack = $('#td-stack');
+  homeOrder().forEach(k => { const el = stack.querySelector(`[data-sec="${k}"]`); if (el) stack.appendChild(el); });
   $('#wx').style.display = hs.wx ? '' : 'none'; $('#br-card').style.display = hs.brief ? '' : 'none'; $('#sp-card').style.display = hs.spend ? '' : 'none';
   renderWx(); renderBrief(); renderSpendCard(); renderSettle(hs.settle);
   const evs = S.events.filter(e => e.date === today()).sort(byDate);
   const td = S.todos.filter(t => !t.done && t.due && t.due <= today()).sort(todoSort);
-  let h = '';
-  if (hs.events && evs.length) h += `<span class="sec">今天的行程（${evs.length}）</span><div class="list">${evs.map(e => evRow(e, false)).join('')}</div>`;
-  if (hs.todos) { h += `<span class="sec">今天的待辦（${td.length}）</span>`;
-    h += td.length ? `<div class="list">${td.map(todoRow).join('')}</div>` : empty('今天沒有到期的待辦', '其他待辦在「待辦」分頁。'); }
-  $('#td-list').innerHTML = h;
+  const ev = $('#td-ev'), tt = $('#td-todo');
+  ev.style.display = hs.events && evs.length ? '' : 'none';
+  ev.innerHTML = hs.events && evs.length ? `<span class="sec">今天的行程（${evs.length}）</span><div class="list">${evs.map(e => evRow(e, false)).join('')}</div>` : '';
+  tt.style.display = hs.todos ? '' : 'none';
+  tt.innerHTML = hs.todos ? `<span class="sec">今天的待辦（${td.length}）</span>` + (td.length ? `<div class="list">${td.map(todoRow).join('')}</div>` : empty('今天沒有到期的待辦', '其他待辦在「待辦」分頁。')) : '';
 }
 
 // ---------- 行事曆 ----------
@@ -332,15 +384,15 @@ function editSpend(it) {
 }
 
 // ---------- 圖示：上傳照片、選範圍 ----------
-function cropIcon(file, done) {
+function cropIcon(file, done, round) {
   const url = URL.createObjectURL(file), img = new Image();
   img.onload = () => {
     const V = Math.min(260, innerWidth - 80), base = Math.max(V / img.width, V / img.height);
     let z = 1, x = 0, y = 0;
     const ov = document.createElement('div'); ov.className = 'sheet show nb-cropov';
     ov.innerHTML = `<div class="panel col" style="gap:14px;align-items:center"><div class="row" style="width:100%"><h2 style="margin:0">選擇顯示範圍</h2><button class="link" data-x="0">取消</button></div>
-      <span class="note">拖曳移動，滑桿放大縮小。圓角方框內就是圖示的樣子。</span>
-      <div class="nb-crop" style="width:${V}px;height:${V}px"><img alt="" src="${url}" draggable="false"></div>
+      <span class="note">拖曳移動，滑桿放大縮小。${round ? '圓圈內就是頭像的樣子。' : '圓角方框內就是圖示的樣子。'}</span>
+      <div class="nb-crop${round ? ' round' : ''}" style="width:${V}px;height:${V}px"><img alt="" src="${url}" draggable="false"></div>
       <input type="range" min="1" max="4" step="0.01" value="1" aria-label="縮放" style="width:${V}px">
       <button class="primary" data-x="1" style="width:100%">使用這個範圍</button></div>`;
     document.body.appendChild(ov);
@@ -465,7 +517,7 @@ function settleRow(g) {
   const names = [...new Set(g.items.map(t => (t.name || '').replace(/（.*）$/, '') + (/賣/.test(t.item) ? '賣' : '買')))].join('、');
   const accts = [...new Set(g.items.map(t => t.acct))].join('、');
   return `<div class="item nb-st"><div class="nb-dt"><b>${d.getDate()}</b><span>${dd === 0 ? '今天' : dd === 1 ? '明天' : (d.getMonth() + 1) + '月・週' + WK[d.getDay()]}</span></div>
-  <div class="col" style="gap:4px;min-width:0"><b class="nb-ti">交割${net < 0 ? '應付' : '應收'} <span style="color:${net < 0 ? 'var(--up)' : 'var(--dn)'}">${money(Math.abs(net))}</span></b>
+  <div class="col" style="gap:4px;min-width:0"><b class="nb-ti">交割${net < 0 ? '應付' : '應收'} <span style="color:${net < 0 ? 'var(--dn)' : 'var(--up)'}">${money(Math.abs(net))}</span></b>
   <div class="nb-meta">${tag('股票', col('股票'))}<span class="nb-one">${esc(names)}</span></div><span class="lbl">${esc(accts)}${g.pay && g.recv ? `・付 ${money(g.pay)}／收 ${money(g.recv)}` : ''}</span></div></div>`;
 }
 function renderSettle(show) {
@@ -473,7 +525,10 @@ function renderSettle(show) {
   if (!show || !gs.length) { el.style.display = 'none'; return; }
   el.style.display = '';
   const soon = gs.find(g => diff(g.date) <= 1 && g.pay > g.recv);
-  $('#st-body').innerHTML = gs.map(settleRow).join('') + (soon ? `<span class="nb-tip">${diff(soon.date) === 0 ? '今天' : '明天'}要扣款 ${money(soon.pay - soon.recv)}，確認交割戶餘額夠不夠。</span>` : '');
+  const tip = $('#st-tip');
+  tip.style.display = soon ? '' : 'none';
+  tip.textContent = soon ? `${diff(soon.date) === 0 ? '今天' : '明天'}要扣款 ${money(soon.pay - soon.recv)}，請確認交割戶餘額是否足夠。` : '';
+  $('#st-body').innerHTML = gs.map(settleRow).join('');
 }
 
 // ---------- 全站搜尋（最近搜尋的彈出清單照韭菜紀錄：從搜尋框裡長出來）----------
@@ -522,6 +577,7 @@ function searchRecent() {
 }
 function runSearch() {
   const raw = $('#gq').value.trim(), w = raw.toLowerCase(), has = (...a) => a.join(' ').toLowerCase().includes(w);
+  const on = !!w; $('#gq-res').style.display = on ? '' : 'none'; $('#td-stack').style.display = on ? 'none' : '';
   if (!w) { $('#gq-res').innerHTML = ''; return; }
   const g = [
     ['交割', /交割|股票/.test(raw) ? settles().map(settleRow) : []],
@@ -534,7 +590,19 @@ function runSearch() {
   $('#gq-res').innerHTML = g.length ? g.map(([n, a]) => `<span class="sec">${n}（${a.length}）</span><div class="list">${a.join('')}</div>`).join('') : empty('找不到「' + esc(raw) + '」', '換個關鍵字試試看。');
   relayout();
 }
-function openSearch() { $('#gq').value = ''; $('#gq-res').innerHTML = ''; openPage('search'); setTimeout(() => $('#gq').focus(), 280); }
+function openSearch() {   // 直接在今天頁上方展開搜尋框，不換頁
+  if (current !== 'today') show('today', true);
+  const r = $('#td-srch');
+  if (r.style.display !== 'none') { closeSearch(); return; }
+  r.style.display = ''; $('#gq').value = ''; runSearch();
+  $('#gq').focus();   // 要在點擊當下 focus，iPhone 才會跳出鍵盤
+  r.animate && r.animate([{opacity: 0, transform: 'translateY(-8px) scale(.97)'}, {opacity: 1, transform: 'none'}], {duration: 260, easing: 'cubic-bezier(.3,.9,.3,1)'});
+}
+function closeSearch() {
+  if (typeof closePick === 'function') try { closePick(); } catch (e) {}
+  $('#gq').value = ''; $('#gq').blur(); runSearch(); $('#td-srch').style.display = 'none';
+}
+$('#gq-x').onclick = closeSearch;
 $('#gq').addEventListener('focus', () => setTimeout(searchRecent, 30));
 $('#gq').addEventListener('input', () => { runSearch(); searchRecent(); });
 $('#gq').addEventListener('keydown', e => { if (e.key === 'Enter') { recentAdd($('#gq').value); $('#gq').blur(); } });
@@ -551,13 +619,16 @@ $('#gq-res').addEventListener('click', e => {
 
 // ---------- 側邊欄（照韭菜紀錄）----------
 function openDrawer() {
+  renderMe();
   $('#dr-count').textContent = `${S.events.length + S.todos.length + S.notes.length + S.spend.length} 筆`;
   $('#dr-themev').textContent = (zqTheme.byId(window.ZQ_THEME) || {}).name || '';
   $('#dr-ver').textContent = 'v' + APP_VERSION;
+  document.body.style.setProperty('--dw', $('#drawer .dp').offsetWidth + 'px'); document.body.classList.add('nb-dopen');
   $('#drawer').classList.add('show'); $('#drawer').setAttribute('aria-hidden', 'false'); setTimeout(() => $('#dr-x').classList.add('open'), 120);
 }
-function closeDrawer() { $('#drawer').classList.remove('show'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#dr-x').classList.remove('open'); }
-$('#dr-x').onclick = closeDrawer; $('#dr-bg').onclick = closeDrawer;
+function closeDrawer() { document.body.classList.remove('nb-dopen'); $('#drawer').classList.remove('show'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#dr-x').classList.remove('open'); }
+$('#dr-x').onclick = closeDrawer;
+$('#drawer .who').addEventListener('click', e => { if (e.target.closest('#dr-x')) return; closeDrawer(); setTimeout(editMe, 200); }); $('#dr-bg').onclick = closeDrawer;
 const drGo = fn => () => { closeDrawer(); setTimeout(fn, 180); };
 $('#dr-sheet').onclick = () => { const u = NB.fileUrl(); if (u) window.open(u, '_blank'); };
 $('#dr-refresh').onclick = drGo(() => { loadWx(true); refresh(true); });
@@ -584,9 +655,31 @@ function rTheme() {
   $('#th-list').innerHTML = it('system', '跟隨系統', '深色模式／淺色模式跟著手機設定', mode === 'system') + zqTheme.list.map(t => it(t.id, t.name, t.desc, mode === 'fixed' && cur === t.id)).join('');
 }
 $('#th-list').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (!b) return; const id = b.dataset.th; id === 'system' ? zqTheme.set({mode: 'system'}) : zqTheme.set({mode: 'fixed', theme: id}); rTheme(); render(); relayout(); });
-function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
+function rHome() {
+  const o = homeSet(), ord = homeOrder(), nm = k => HOME.find(h => h[0] === k)[1];
+  $('#hs-form').innerHTML = ord.map((k, i) => `<div class="nb-hs" data-k="${k}"><span class="nb-hsn">${nm(k)}</span>
+    <button class="nb-mv" data-mv="-1" aria-label="往上移" ${i === 0 ? 'disabled' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+    <button class="nb-mv" data-mv="1" aria-label="往下移" ${i === ord.length - 1 ? 'disabled' : ''}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <span class="sw"><input type="checkbox" data-hs="${k}" role="switch" aria-label="${nm(k)}" ${o[k] ? 'checked' : ''}><span></span></span></div>`).join('');
+}
 $('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
+$('#hs-form').addEventListener('click', e => {
+  const b = e.target.closest('[data-mv]'); if (!b) return;
+  e.preventDefault();
+  const k = b.closest('[data-k]').dataset.k, a = homeOrder(), i = a.indexOf(k), j = i + (+b.dataset.mv);
+  if (j < 0 || j >= a.length) return;
+  const rows = $$('#hs-form .nb-hs'), r0 = rows.map(r => r.getBoundingClientRect().top);
+  [a[i], a[j]] = [a[j], a[i]];
+  try { localStorage.setItem('nbHomeOrder', JSON.stringify(a)); } catch (x) {}
+  rHome();
+  $$('#hs-form .nb-hs').forEach(r => {   // 換位置的那兩列滑過去
+    const was = rows.findIndex(x => x.dataset.k === r.dataset.k), dy = r0[was] - r.getBoundingClientRect().top;
+    if (dy && r.animate) r.animate([{transform: `translateY(${dy}px)`}, {transform: 'none'}], {duration: 280, easing: 'cubic-bezier(.3,.9,.3,1)'});
+  });
+  render();
+});
 const CHANGELOG = [
+  ['1.6.0', '2026-12-10 22:50', ['左上角改成選單按鈕，側邊欄打開時畫面跟著往右推（照韭菜紀錄）', '修正主畫面模式導航列被下方黑邊切掉（根本原因：iOS 26 固定定位容器的高度 bug，改用螢幕實際高度撐滿）', '主題頁的選項顯示修正', '今天頁上方搜尋直接在原頁展開，不再跳頁', '今天頁從左邊緣往右滑叫出側邊欄；其他頁從左邊緣往右滑返回上一頁', '交割應付改綠字、應收改紅字；扣款提醒移到交割提醒標題下方', '今天頁顯示可以調整區塊順序', '側邊欄點頭像可以自訂頭像和名字']],
   ['1.5.0', '2026-12-10 22:30', ['預設主題改成暮色天空（側邊欄可換）', '今天頁的天氣有動畫：晴天、多雲、下雨、雷雨、霧、夜晚星空', '交割提醒：讀韭菜紀錄自己記的買賣，成交日＋2 個營業日顯示在今天頁和行事曆', '全站搜尋改成獨立頁，點搜尋框會從框裡長出「最近搜尋」', '新增側邊欄：資料試算表、重新整理、匯出記帳、資料統計、主題、今天頁顯示、更新紀錄', '修正主畫面模式導航列被下方黑邊擋住（需重新加入主畫面）']],
   ['1.4.0', '2026-12-10 21:40', ['今天頁：天氣、Claude 摘要、今日花費、今天的待辦', '新增記帳本', '捷徑可上傳照片當圖示', '行事曆加上本週時間軸與接下來三週']],
   ['1.3.0', '2026-12-10 21:15', ['本週時間軸、全部搜尋、工具箱改成捷徑格']],
@@ -640,7 +733,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ME
 async function refresh(say) {
   if (loading) return; loading = true;
   const b = $('#btn-refresh'); b.classList.add('spin');
-  try { S = norm(await NB.loadAll()); render(); relayout(); if (say) toast('已更新', 1200); loadSettle(); await autoTodos(); }
+  try { S = norm(await NB.loadAll()); renderMe(); render(); relayout(); if (say) toast('已更新', 1200); loadSettle(); await autoTodos(); }
   catch (e) { toast('讀取失敗：' + e.message); }
   finally { loading = false; b.classList.remove('spin'); }
 }
@@ -649,13 +742,72 @@ function showLogin(msg) { document.body.classList.add('nb-out'); $$('.view').for
   const back = NB.takeRedirect();
   if (back && back.error && !back.silent) return showLogin(back.error === 'access_denied' ? '已取消登入' : '登入失敗：' + back.error);
   if (!NB.signedIn()) return showLogin();
-  S = norm(NB.cached()); show('today', false); loadWx();
+  S = norm(NB.cached()); show('today', false); renderMe(); loadWx();
   try {
     ME = await NB.me();
     if (!NB.allowed(ME.email)) { NB.signOut(); return showLogin('這個記事本只開放給本人使用（' + ME.email + ' 不在名單內）'); }
-    $('#dr-name').textContent = ME.name || '我的記事本'; $('#dr-status').textContent = ME.email || '已連線到 Google 試算表';
-    $('#dr-av').innerHTML = ME.picture ? `<img alt="" referrerpolicy="no-referrer" src="${esc(ME.picture)}">` : esc((ME.name || '我').slice(0, 1));
-    $('#btn-me').innerHTML = ME.picture ? `<img alt="" referrerpolicy="no-referrer" src="${esc(ME.picture)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : esc((ME.name || '我').slice(0, 1));
+    $('#dr-status').textContent = ME.email || '已連線到 Google 試算表';
+    renderMe();
     await refresh();
   } catch (e) { toast(e.message); }
+})();
+
+// ---------- 左邊緣往右滑：今天頁叫出側邊欄，其他頁返回上一頁（像 App 一樣）----------
+const tabHist = [];
+const _show = show;
+show = function (v, animate, fromBack) { if (!fromBack && current && current !== v) { tabHist.push(current); if (tabHist.length > 20) tabHist.shift(); } _show(v, animate); };
+(function () {
+  const EDGE = 26;
+  let g = null;
+  const W = () => innerWidth;
+  function target() {
+    if ($('#sheet').classList.contains('show') || $('.nb-cropov') || $('#drawer').classList.contains('show')) return null;
+    if (pageCur) return {k: 'page', el: $('#pg-' + pageCur)};
+    if (current === 'today') return {k: 'drawer', el: $('#drawer .dp')};
+    return {k: 'tab', el: $('#v-' + current)};
+  }
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0]; g = null;
+    if (e.touches.length !== 1 || t.clientX > EDGE || e.target.closest('#tabbar')) return;
+    const tg = target(); if (!tg || !tg.el) return;
+    g = {...tg, x0: t.clientX, y0: t.clientY, t0: Date.now(), on: false, dx: 0};
+  }, {passive: true});
+  document.addEventListener('touchmove', e => {
+    if (!g) return;
+    const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+    if (!g.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }
+      if (dx < 8) return;
+      g.on = true; g.el.style.transition = 'none';
+      if (g.k === 'drawer') { $('#drawer').classList.add('show'); $('#drawer .bg').style.transition = 'none'; g.v = $('#v-today'); g.v.style.transition = 'none'; }
+      if (g.k === 'page') { g.u = $('#v-' + current); g.u.style.transition = 'none'; }
+    }
+    e.preventDefault();
+    g.dx = Math.max(0, dx);
+    if (g.k === 'drawer') { const w = g.el.offsetWidth, p = Math.min(1, g.dx / w); g.el.style.transform = `translateX(${(p - 1) * 102}%)`; $('#drawer .bg').style.opacity = p; g.v.style.transform = `translateX(${Math.min(w, g.dx)}px)`; }
+    else if (g.k === 'page') { const p = Math.min(1, g.dx / W()); g.el.style.transform = `translateX(${g.dx}px)`; g.u.style.transform = `translateX(${-.3 * W() * (1 - p)}px)`; }
+    else g.el.style.transform = `translateX(${g.dx * .35}px)`;
+  }, {passive: false});
+  function end() {
+    if (!g) return;
+    const s0 = g; g = null;
+    if (!s0.on) return;
+    const v = s0.dx / Math.max(1, Date.now() - s0.t0), go = s0.dx > W() * .3 || v > .5;
+    const ease = 'transform .34s cubic-bezier(.32,.72,0,1)';
+    s0.el.style.transition = ease;
+    if (s0.k === 'drawer') {
+      $('#drawer .bg').style.transition = ''; $('#drawer .bg').style.opacity = '';
+      s0.el.style.transform = ''; s0.v.style.transition = ''; s0.v.style.transform = '';
+      if (go) { $('#drawer').classList.remove('show'); openDrawer(); } else $('#drawer').classList.remove('show');
+      setTimeout(() => { s0.el.style.transition = ''; }, 320);
+    } else if (s0.k === 'page') {
+      s0.el.style.transform = go ? 'translateX(100%)' : ''; s0.u.style.transition = ease; s0.u.style.transform = go ? '' : `translateX(${-.3 * W()}px)`;
+      setTimeout(() => { s0.el.style.transition = ''; s0.el.style.transform = ''; s0.u.style.transition = ''; s0.u.style.transform = ''; if (go) closePage(); }, 340);
+    } else {
+      s0.el.style.transform = '';
+      setTimeout(() => { s0.el.style.transition = ''; }, 300);
+      if (go) { let p = tabHist.pop(); while (p === current && tabHist.length) p = tabHist.pop(); show(p && p !== current ? p : 'today', true, true); }
+    }
+  }
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();

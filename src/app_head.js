@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -14,6 +14,20 @@ const APPUI = (navigator.standalone === true || matchMedia('(display-mode: stand
 window.ZQ_APPUI = APPUI;
 window.zqSegShift = window.zqSegHold = window.zqSegPause = () => {};
 if (APPUI) document.body.classList.add('ntab', 'pwa');
+// iOS 26.0 的 bug：主畫面 App 裡 position:fixed 的全螢幕容器高度會算錯（少了底部一截，Safari 26.1 才修），
+// 導航列就被切掉、底下露出黑邊。改成不用 fixed，直接用螢幕實際高度把畫面撐滿。
+(function () {
+  const sa = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (!sa || !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1)) return;
+  const root = document.documentElement;
+  root.classList.add('nb-sa');
+  const fit = () => {
+    const land = matchMedia('(orientation: landscape)').matches, sw = screen.width, sh = screen.height;
+    const H = Math.max(innerHeight, land ? Math.min(sw, sh) : Math.max(sw, sh));
+    root.style.setProperty('--appH', H + 'px');
+  };
+  fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
+})();
 
 document.body.style.setProperty('--gtint', '#7DB6F9');
 let toastT;

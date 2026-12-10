@@ -6,7 +6,7 @@
   const CLIENT_ID = window.NB_CLIENT_ID || '';
   const ALLOW = (window.NB_ALLOW || []).map(s => s.toLowerCase());
   const SCOPE = 'https://www.googleapis.com/auth/drive.file openid email profile';
-  const TK = 'nbGTok', FK = 'nbGFile', SK = 'nbGState', MK = 'nbGMe', CK = 'nbCache3';
+  const TK = 'nbGTok', FK = 'nbGFile', SK = 'nbGState', MK = 'nbGMe', CK = 'nbCache4';
   const TITLE = '我的記事本（App 資料）';
   const SHEETS = {
     events: {name: '行程', cols: ['id', 'date', 'time', 'title', 'type', 'course', 'note', 'link', 'done', 'source', 'updated'],
@@ -15,10 +15,12 @@
       head: ['id', '標題', '分類', '標籤', '內容', '置頂', '來源', '更新時間']},
     todos: {name: '待辦', cols: ['id', 'title', 'due', 'done', 'pri', 'note', 'source', 'updated'],
       head: ['id', '待辦事項', '期限', '完成', '重要', '備註', '來源', '更新時間']},
-    classes: {name: '課表', cols: ['id', 'day', 'start', 'end', 'name', 'room', 'teacher', 'updated'],
-      head: ['id', '星期（1–7）', '開始', '結束', '課程', '教室', '老師', '更新時間']},
-    tools: {name: '工具', cols: ['id', 'name', 'desc', 'url', 'updated'],
-      head: ['id', '名稱', '說明', '網址', '更新時間']}
+    tools: {name: '工具', cols: ['id', 'name', 'desc', 'url', 'updated', 'icon'],
+      head: ['id', '名稱', '說明', '網址', '更新時間', '圖示']},
+    spend: {name: '記帳', cols: ['id', 'date', 'cat', 'item', 'amount', 'note', 'source', 'updated'],
+      head: ['id', '日期', '類別', '項目', '金額', '備註', '來源', '更新時間']},
+    brief: {name: '摘要', cols: ['id', 'date', 'body', 'updated'],
+      head: ['id', '日期', '內容', '更新時間']}
   };
   const LS = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }};
@@ -106,6 +108,9 @@
       LS.set(FK, id);
     }
     FILE = {id, sid: await sheetIds(id)};
+    if (!LS.get('nbHead2')) {   // 舊檔的「工具」分頁補上「圖示」欄標題
+      try { await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values/' + encodeURIComponent('工具!F1') + '?valueInputOption=RAW', {method: 'PUT', file: true, body: {values: [['圖示']]}}); LS.set('nbHead2', '1'); } catch (e) {}
+    }
     const miss = Object.keys(SHEETS).filter(k => FILE.sid[k] === undefined);
     if (miss.length) {   // 舊的資料檔少了新分頁（例如「待辦」）：補上
       await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + id + ':batchUpdate', {method: 'POST', file: true, body: {requests:
@@ -125,22 +130,25 @@
       {updateSheetProperties: {properties: {sheetId: first, title: '行程', gridProperties: {frozenRowCount: 1}}, fields: 'title,gridProperties.frozenRowCount'}},
       {addSheet: {properties: {title: '筆記', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '待辦', gridProperties: {frozenRowCount: 1}}}},
-      {addSheet: {properties: {title: '課表', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '工具', gridProperties: {frozenRowCount: 1}}}},
+      {addSheet: {properties: {title: '記帳', gridProperties: {frozenRowCount: 1}}}},
+      {addSheet: {properties: {title: '摘要', gridProperties: {frozenRowCount: 1}}}},
       {addSheet: {properties: {title: '說明'}}}]}});
     await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + f.id + '/values:batchUpdate', {method: 'POST', body: {valueInputOption: 'RAW', data: [
       {range: '行程!A1', values: [SHEETS.events.head]},
       {range: '筆記!A1', values: [SHEETS.notes.head]},
       {range: '待辦!A1', values: [SHEETS.todos.head]},
-      {range: '課表!A1', values: [SHEETS.classes.head]},
       {range: '工具!A1', values: [SHEETS.tools.head]},
+      {range: '記帳!A1', values: [SHEETS.spend.head]},
+      {range: '摘要!A1', values: [SHEETS.brief.head]},
       {range: '說明!A1', values: [
         ['這份試算表由「我的記事本」App 建立，存你的行程、筆記和工具連結。Claude 也會直接在這裡新增、修改列。'],
         ['格式（Claude 寫入時照這個）：每列一筆，第一欄 id 要獨一無二（例如 c-20261210-1）。'],
         ['行程：日期 YYYY-MM-DD；時間 HH:MM 或留空＝整天；類型＝作業／考試／課程／活動／公告／股票／寶可夢／其他；完成＝TRUE 或 FALSE；來源＝手動、Claude、Gmail 等。'],
         ['筆記：標籤用逗號分隔；置頂＝TRUE 或 FALSE。工具：網址要 https 開頭。更新時間＝毫秒時間戳記。'],
         ['待辦：期限 YYYY-MM-DD 或空白；完成、重要＝TRUE 或 FALSE。'],
-        ['課表：星期 1＝週一…7＝週日；開始、結束 HH:MM。工具＝App 裡的捷徑。'],
+        ['工具＝App 裡的捷徑（圖示是縮小過的 JPEG data URL）。記帳：日期 YYYY-MM-DD、類別＝三餐／交通／飲料／房租／日用／其他、金額為數字。'],
+        ['摘要：Claude 每天寫一則，id＝brief-YYYY-MM-DD；內容用「## 標題」分段。'],
         ['不要改分頁名稱、不要刪第一列標題。']]}]}});
     return f.id;
   }
@@ -148,7 +156,8 @@
   // ---------- 讀寫 ----------
   const toObj = (k, row) => {
     const o = {}; SHEETS[k].cols.forEach((c, i) => { o[c] = row[i] === undefined ? '' : String(row[i]); });
-    if (k === 'classes') { o.day = +o.day || 0; }
+    if (k === 'spend') { o.amount = +String(o.amount).replace(/[^\d.-]/g, '') || 0; o.date = normDate(o.date); }
+    if (k === 'brief') { o.date = normDate(o.date); }
     if (k === 'todos') { o.done = /^(true|1|是|v|✓)$/i.test(o.done); o.pri = /^(true|1|是|v|✓)$/i.test(o.pri); o.due = o.due ? normDate(o.due) : ''; }
     if (k === 'events') { o.done = /^(true|1|是|v|✓)$/i.test(o.done); o.date = normDate(o.date); }
     if (k === 'notes') { o.pinned = /^(true|1|是|v|✓)$/i.test(o.pinned); o.tags = o.tags ? o.tags.split(/[,，]/).map(s => s.trim()).filter(Boolean) : []; }

@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -14,6 +14,12 @@ const APPUI = (navigator.standalone === true || matchMedia('(display-mode: stand
 window.ZQ_APPUI = APPUI;
 window.zqSegShift = window.zqSegHold = window.zqSegPause = () => {};
 if (APPUI) document.body.classList.add('ntab', 'pwa');
+// 主畫面模式：iPhone 回報的高度會少掉底部一截，畫面下方露出黑塊；直接撐滿整個螢幕
+if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) {
+  const fixH = () => { const full = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); document.documentElement.style.setProperty('--appH', Math.max(innerHeight, full) + 'px'); };
+  fixH(); addEventListener('resize', fixH); addEventListener('orientationchange', () => setTimeout(fixH, 300));
+  document.body.classList.add('nb-sa');
+}
 document.body.style.setProperty('--gtint', '#7DB6F9');
 let toastT;
 function toast(msg, ms) {

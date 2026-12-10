@@ -85,3 +85,7 @@ a.ghost.nb-a{color:var(--tx)}
 .nb-cropov{position:fixed!important;z-index:60!important}
 .nb-crop{position:relative;overflow:hidden;border-radius:22%;touch-action:none;cursor:grab;background:#000;box-shadow:0 0 0 1px var(--bd)}
 .nb-crop img{position:absolute;left:0;top:0;max-width:none;user-select:none;-webkit-user-select:none;pointer-events:none}
+html.x{}
+body.nb-sa #app{bottom:auto;height:var(--appH,100%)}
+body.nb-sa .page{bottom:auto;height:var(--appH,100%)}
+html,body{background:var(--bg)}

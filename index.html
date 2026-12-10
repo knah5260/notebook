@@ -672,6 +672,10 @@ a.ghost.nb-a{color:var(--tx)}
 .nb-cropov{position:fixed!important;z-index:60!important}
 .nb-crop{position:relative;overflow:hidden;border-radius:22%;touch-action:none;cursor:grab;background:#000;box-shadow:0 0 0 1px var(--bd)}
 .nb-crop img{position:absolute;left:0;top:0;max-width:none;user-select:none;-webkit-user-select:none;pointer-events:none}
+html.x{}
+body.nb-sa #app{bottom:auto;height:var(--appH,100%)}
+body.nb-sa .page{bottom:auto;height:var(--appH,100%)}
+html,body{background:var(--bg)}
 </style>
 <script>
 // 主題：跟隨系統（深色模式／淺色模式）、固定一個、或輪播（每次打開隨機一個）。記在這台裝置。
@@ -847,11 +851,11 @@ window.ZQ_THEMES = [
 window.NB_CLIENT_ID = '853599421618-ht8fbomf0te15scdv98kc2rmunv4j0v6.apps.googleusercontent.com';   // 跟韭菜紀錄共用同一個 Google 登入用戶端
 window.NB_ALLOW = ['wuhank970625@gmail.com'];   // 只有這些 Google 帳號能用
 </script>
-<script src="api.js?v=1.4.0"></script>
-<script src="lg.js?v=1.4.0"></script>
+<script src="api.js?v=1.4.1"></script>
+<script src="lg.js?v=1.4.1"></script>
 <script>
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -866,6 +870,12 @@ const APPUI = (navigator.standalone === true || matchMedia('(display-mode: stand
 window.ZQ_APPUI = APPUI;
 window.zqSegShift = window.zqSegHold = window.zqSegPause = () => {};
 if (APPUI) document.body.classList.add('ntab', 'pwa');
+// 主畫面模式：iPhone 回報的高度會少掉底部一截，畫面下方露出黑塊；直接撐滿整個螢幕
+if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) {
+  const fixH = () => { const full = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); document.documentElement.style.setProperty('--appH', Math.max(innerHeight, full) + 'px'); };
+  fixH(); addEventListener('resize', fixH); addEventListener('orientationchange', () => setTimeout(fixH, 300));
+  document.body.classList.add('nb-sa');
+}
 document.body.style.setProperty('--gtint', '#7DB6F9');
 let toastT;
 function toast(msg, ms) {

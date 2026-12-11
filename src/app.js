@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.3.9';
+const APP_VERSION = '2.4.0';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -1902,4 +1902,106 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
       keys.classList.remove('show');
     }
   });
+})();
+
+// v2.4.0 桌面補位卡：接下來 7 天／本月小月曆／本月花費／待辦總覽（本地計算，只在桌面寬度顯示）
+(function () {
+  function shift(k, n) { var d = parse(k); d.setDate(d.getDate() + n); return iso(d); }
+  function dlabel(k) {
+    var d = parse(k), n = diff(k);
+    return (n === 1 ? '明天' : n === 2 ? '後天' : (d.getMonth() + 1) + '/' + d.getDate() + ' 週' + WK[d.getDay()]);
+  }
+  function ensure(id) {
+    var stack = $('#td-stack'); if (!stack) return null;
+    var el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'card col nb-desk'; el.id = id; el.style.gap = '8px';
+    }
+    stack.appendChild(el);   // 永遠排在主要卡片之後，瀑布流往後填
+    return el;
+  }
+  function renderNext7(el) {
+    var t0 = today(), t7 = shift(t0, 7), rows = [];
+    S.events.filter(function (e) { return !e.done && e.date > t0 && e.date <= t7; })
+      .forEach(function (e) { rows.push({date: e.date, time: e.time || '', title: e.title, type: e.type || '其他'}); });
+    S.todos.filter(function (t) { return !t.done && t.due && t.due > t0 && t.due <= t7 && !/^ev-/.test(t.id); })
+      .forEach(function (t) { rows.push({date: t.due, time: '', title: t.title, type: '待辦'}); });
+    rows.sort(function (a, b) { return (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')); });
+    el.innerHTML = '<div class="row"><b class="nb-ct">接下來 7 天</b><span class="lbl">' + rows.length + ' 件</span></div>' +
+      (rows.length ? rows.slice(0, 8).map(function (r) {
+        return '<div class="nb-drow"><span class="d">' + esc(dlabel(r.date)) + '</span>' +
+          '<span class="t">' + esc(r.title || '（未命名）') + '</span>' +
+          (r.time ? '<span class="lbl">' + esc(r.time) + '</span>' : '') +
+          tag(r.type, r.type === '待辦' ? '#868f97' : col(r.type)) + '</div>';
+      }).join('') + (rows.length > 8 ? '<span class="lbl">…還有 ' + (rows.length - 8) + ' 件</span>' : '')
+      : '<span class="note">接下來一週沒有行程或截止，可以輕鬆一點。</span>');
+  }
+  function renderMiniCal(el) {
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth(), t0 = today();
+    var map = {};
+    S.events.forEach(function (e) {
+      if (!e.date) return;
+      if (!map[e.date] || e.type === '考試') map[e.date] = e.type === '考試' ? 'exam' : 'ev';
+    });
+    var start = new Date(y, m, 1 - new Date(y, m, 1).getDay()), h = '';
+    h += [...WK].map(function (w) { return '<span class="h">' + w + '</span>'; }).join('');
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start); d.setDate(start.getDate() + i);
+      var k = iso(d), dot = map[k];
+      h += '<button type="button" data-dcal="' + k + '" class="' +
+        (d.getMonth() !== m ? 'out ' : '') + (k === t0 ? 'now' : '') + '">' + d.getDate() +
+        (dot ? '<i class="' + (dot === 'exam' ? 'exam' : '') + '"></i>' : '') + '</button>';
+      if (i >= 34 && d.getMonth() !== m && d.getDay() === 6) break;
+    }
+    el.innerHTML = '<div class="row"><b class="nb-ct">本月小月曆</b><span class="lbl">' + y + ' 年 ' + (m + 1) + ' 月・紅點是考試</span></div>' +
+      '<div class="nb-dcal">' + h + '</div>';
+    el.querySelectorAll('[data-dcal]').forEach(function (b) {
+      b.onclick = function () {
+        sel = b.dataset.dcal;
+        var d = parse(sel); month = new Date(d.getFullYear(), d.getMonth(), 1);
+        if (typeof show === 'function') show('cal', true);
+        if (typeof rCal === 'function') rCal();
+      };
+    });
+  }
+  function renderMonthSpend(el) {
+    var m = today().slice(0, 7), xs = S.spend.filter(function (x) { return (x.date || '').slice(0, 7) === m; });
+    var total = xs.reduce(function (a, x) { return a + x.amount; }, 0);
+    var by = {}; xs.forEach(function (x) { by[x.cat || '其他'] = (by[x.cat || '其他'] || 0) + x.amount; });
+    var cats = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).slice(0, 5);
+    var max = cats.length ? by[cats[0]] : 1;
+    var day = new Date().getDate();
+    el.innerHTML = '<div class="row"><b class="nb-ct">本月花費</b><span class="lbl">日均 ' + money(total / Math.max(1, day)) + '</span></div>' +
+      '<b class="nb-big">' + money(total) + '</b>' +
+      (cats.length ? cats.map(function (c) {
+        return '<div class="nb-dbar"><span class="c">' + esc(c) + '</span>' +
+          '<span class="tr"><span class="fl" style="display:block;width:' + Math.max(4, Math.round(by[c] / max * 100)) + '%;background:' + ccol(c) + '"></span></span>' +
+          '<span class="a">' + money(by[c]) + '</span></div>';
+      }).join('') : '<span class="note">這個月還沒有記帳。</span>');
+  }
+  function renderTodoSum(el) {
+    var t0 = today(), open = S.todos.filter(function (t) { return !t.done; });
+    var over = open.filter(function (t) { return t.due && t.due < t0; }).length;
+    var dueT = open.filter(function (t) { return t.due === t0; }).length;
+    var noDue = open.filter(function (t) { return !t.due; }).length;
+    el.innerHTML = '<div class="row"><b class="nb-ct">待辦總覽</b><button class="link" id="nb-dtodo-go">看全部</button></div>' +
+      '<div class="nb-dstats">' +
+      '<div><b>' + open.length + '</b><span>未完成</span></div>' +
+      '<div class="' + (over ? 'hot' : '') + '"><b>' + over + '</b><span>已逾期</span></div>' +
+      '<div><b>' + dueT + '</b><span>今天到期</span></div></div>' +
+      (noDue ? '<span class="note">另有 ' + noDue + ' 件沒有期限，找時間清一清。</span>' : '');
+    var b = $('#nb-dtodo-go', el);
+    if (b) b.onclick = function () { if (typeof show === 'function') show('todo', true); };
+  }
+  function renderDesk() {
+    if (!$('#td-stack')) return;
+    var a = ensure('nb-d-next'), b = ensure('nb-d-cal'), c = ensure('nb-d-spend'), d = ensure('nb-d-todo');
+    if (a) renderNext7(a);
+    if (b) renderMiniCal(b);
+    if (c) renderMonthSpend(c);
+    if (d) renderTodoSum(d);
+  }
+  var prevRToday = rToday;
+  rToday = function () { prevRToday(); renderDesk(); };
 })();

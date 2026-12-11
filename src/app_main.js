@@ -631,7 +631,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
-  ['2.2.2', '2026-12-11 18:20', ['今天頁標題改成一行的提醒或問候（天氣卡已經提醒下雨就不重複），日期那行也不換行']],
+  ['2.2.2', '2026-12-11 18:20', ['今天頁標題改成一行的提醒或問候（天氣卡已經提醒下雨就不重複），日期那行也不換行', '問候語每次都會換，不會連續出現同一句']],
   ['2.2.1', '2026-12-11 18:05', ['點開鍵盤時畫面不再自動放大，也不能雙指縮放', '快速記錄改用 iPhone 鍵盤的聽寫（App 模式下網頁語音辨識收不到聲音）']],
   ['2.2.0', '2026-12-11 18:30', ['工具箱的網站在 App 裡全螢幕打開，不再跳出瀏覽器畫面（左上角關閉，或從左邊緣往右滑返回）', '帳密整理工具搬進 App，點開直接用', 'Google 試算表的捷徑會直接跳到 Google 試算表 App', '今天頁右上角新增麥克風「快速記錄」：說或打一句話，自動分成記帳／行程／待辦／筆記／鬧鐘，並顯示分了幾句', '鬧鐘：透過 iPhone 捷徑在時鐘 App 建立真的鬧鐘', '小角色說話不再重複，會依時段和天氣說不同的話', '上午 10 點以後不再提醒當天的交割']],
   ['2.1.0', '2026-12-11 03:10', ['新增小角色「書包狐」：照書包上的狐狸娃娃做的']],
@@ -817,7 +817,7 @@ function renderCtx() {
   const h = new Date().getHours(), hs = homeSet();
   const m = ctxMsgs().filter(x => !(x.k === 'rain' && hs.wx))[0];
   let t = m ? m.t : '';
-  if (!t) { const pool = HELLO[h < 5 || h >= 23 ? 'late' : h < 11 ? 'morning' : h < 14 ? 'noon' : h < 18 ? 'afternoon' : 'evening']; t = pool[(new Date().getDate() * 7 + h) % pool.length]; }
+  if (!t) { const pool = HELLO[h < 5 || h >= 23 ? 'late' : h < 11 ? 'morning' : h < 14 ? 'noon' : h < 18 ? 'afternoon' : 'evening']; const left = pool.filter(x => x !== renderCtx.last); t = left[Math.floor(Math.random() * left.length)]; renderCtx.last = t; }
   const el = $('#td-hi'); if (el.textContent !== t) el.textContent = t;
   fitTitle();
 }

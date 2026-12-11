@@ -916,6 +916,12 @@ body[data-wxkind="sun"] .nb-pet2 img.pk-img{filter:brightness(1.05) saturate(1.0
 .nb-pet2 .p-umb,.nb-pet2 .p-sun,.nb-pet2 .p-scarf,.nb-pet2 .p-cap,.nb-pet2 .p-zzz{display:none}
 .nb-pet2.umb .p-umb,.nb-pet2.shades .p-sun,.nb-pet2.scarf .p-scarf,.nb-pet2.cap .p-cap{display:inline}
 .nb-pet2.sleep .p-sun{display:none}
+
+/* v2.3.3 更新提示條 */
+#nb-upd{position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:200;display:flex;align-items:center;gap:10px;padding:13px 16px;border-radius:16px;background:rgba(20,26,44,.92);color:#fff;font-size:15px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transform:translateY(-140%);transition:transform .45s cubic-bezier(.32,.72,0,1);cursor:pointer}
+#nb-upd.show{transform:none}
+#nb-upd span{flex:1}
+#nb-upd button{border:0;background:rgba(255,255,255,.16);color:#fff;width:28px;height:28px;border-radius:14px;font-size:13px;flex-shrink:0}
 </style>
 <script>
 // 主題：跟隨系統（深色模式／淺色模式）、固定一個、或輪播（每次打開隨機一個）。記在這台裝置。
@@ -1179,7 +1185,7 @@ window.NB_ALLOW = ['wuhank970625@gmail.com'];   // 只有這些 Google 帳號能
 <script src="lg.js?v=2.3.1"></script>
 <script>
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.3.2';
+const APP_VERSION = '2.3.3';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -1908,6 +1914,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.3.3', '2026-12-11', ['新增自動檢查更新：有新版本時上方會出現提示，點一下就更新，不用等快取過期']],
   ['2.3.2', '2026-12-11', ['修復小角色本體不見、只剩雨傘配件的問題', '生活環境背景改為純環境圖，寶可夢只以角色出現', '下雨撐傘、晴天墨鏡、冷天圍巾、夜晚睡帽疊加在角色身上']],
   ['2.3.1', '2026-12-11', ['小角色徹底去背（卡比獸白底、腳下白塊清除）', '走路改四幀循環動畫：雙腳交替邁步、百變怪壓扁拉長、伊布四腳交替', '生活場景加高、角色站在地面線加影子，不再像貼圖', '今天頁標題移到日期上面、左邊對齊','生活環境背景跟隨當下天氣自動換（晴/多雲/霧/雨/雷雨/夜晚）']],
   ['2.3.0', '2026-12-11', ['小角色新增卡比獸、異色百變怪（白毛帽）、皮卡丘、伊布，毛絨風格，可複選同時出現、走路左右搖晃', '天氣卡小窩換成小木屋生活環境', '新增四套主題：晴天草原、暮色小木屋、星夜螢火、櫻花野餐', '今天頁標題往上移、對齊日期']],
@@ -3053,6 +3060,58 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
   document.addEventListener('click', e => { if (suppress && e.isTrusted) { e.stopPropagation(); e.preventDefault(); suppress = false; } }, true);
 })();
 
+
+// v2.3.3 自動檢查更新：version.json 有新版就提示，點了強制重載（避開 Pages/PWA 快取）
+(function () {
+  var last = 0, shown = '';
+  function newer(a, b) { // a 是否比 b 新（x.y.z）
+    var pa = String(a).split('.'), pb = String(b).split('.');
+    for (var i = 0; i < 3; i++) { var x = +pa[i] || 0, y = +pb[i] || 0; if (x !== y) return x > y; }
+    return false;
+  }
+  function banner(ver) {
+    if (shown === ver || document.getElementById('nb-upd')) return;
+    try { if (sessionStorage.getItem('nbUpdHide') === ver) return; } catch (e) {}
+    shown = ver;
+    var bar = document.createElement('div');
+    bar.id = 'nb-upd';
+    bar.innerHTML = '<span>有新版本 v' + ver + '，點此更新</span><button type="button" aria-label="關閉">✕</button>';
+    bar.addEventListener('click', function (e) {
+      if (e.target.tagName === 'BUTTON') {
+        try { sessionStorage.setItem('nbUpdHide', ver); } catch (x) {}
+        bar.remove(); return;
+      }
+      try { sessionStorage.setItem('nbUpdTried', ver); } catch (x) {}
+      var u = new URL(location.href);
+      u.searchParams.set('v', ver);
+      location.replace(u.toString());
+    });
+    document.body.appendChild(bar);
+    requestAnimationFrame(function () { bar.classList.add('show'); });
+  }
+  function check() {
+    var now = Date.now();
+    if (now - last < 60000) return;
+    last = now;
+    fetch('version.json?t=' + now, {cache: 'no-store'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.version) return;
+        var ver = String(j.version);
+        if (!newer(ver, APP_VERSION)) return;
+        // 剛點過更新但快取還沒換掉：10 分鐘內不要再提示，避免重載迴圈
+        try {
+          if (sessionStorage.getItem('nbUpdTried') === ver &&
+              new URLSearchParams(location.search).get('v') === ver) return;
+        } catch (e) {}
+        banner(ver);
+      })
+      .catch(function () { /* 離線或檔案不存在，靜默忽略 */ });
+  }
+  setTimeout(check, 1500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  addEventListener('focus', check);
+})();
 </script>
 </body>
 </html>

@@ -329,3 +329,9 @@ body[data-wxkind="sun"] .nb-pet2 img.pk-img{filter:brightness(1.05) saturate(1.0
 .nb-pet2 .p-umb,.nb-pet2 .p-sun,.nb-pet2 .p-scarf,.nb-pet2 .p-cap,.nb-pet2 .p-zzz{display:none}
 .nb-pet2.umb .p-umb,.nb-pet2.shades .p-sun,.nb-pet2.scarf .p-scarf,.nb-pet2.cap .p-cap{display:inline}
 .nb-pet2.sleep .p-sun{display:none}
+
+/* v2.3.3 更新提示條 */
+#nb-upd{position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:200;display:flex;align-items:center;gap:10px;padding:13px 16px;border-radius:16px;background:rgba(20,26,44,.92);color:#fff;font-size:15px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transform:translateY(-140%);transition:transform .45s cubic-bezier(.32,.72,0,1);cursor:pointer}
+#nb-upd.show{transform:none}
+#nb-upd span{flex:1}
+#nb-upd button{border:0;background:rgba(255,255,255,.16);color:#fff;width:28px;height:28px;border-radius:14px;font-size:13px;flex-shrink:0}

@@ -438,8 +438,18 @@ async function loadSettle() {
   try { const r = await NB.loadStock(); ST = r ? {trades: r.trades.filter(t => t.d >= iso(new Date(Date.now() - 20 * 864e5)))} : null; try { localStorage.setItem('nbSt', JSON.stringify(ST)); } catch (e) {} render(); }
   catch (e) { /* 讀不到就先用上次的 */ }
 }
-function addBiz(k, n) { const d = parse(k); while (n > 0) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w && w < 6) n--; } return iso(d); }
-function settles() {   // 成交日＋2 個營業日交割（遇國定假日實際會再往後順延）
+// 證交所休市日（平日）：來源 臺灣證券交易所「市場開休市日期」115/116 年公告，涵蓋 2026-2027。
+// 注意：春節前「市場無交易，僅辦理結算交割作業」日（2026-02-12/13、2027-02-02/03）照算交割營業日，不列入。
+const TWSE_HOLIDAYS = new Set([
+  '2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-27',
+  '2026-04-03','2026-04-06','2026-05-01','2026-06-19','2026-09-25','2026-09-28',
+  '2026-10-09','2026-10-26','2026-12-25',
+  '2027-01-01','2027-02-04','2027-02-05','2027-02-08','2027-02-09','2027-02-10','2027-03-01',
+  '2027-04-05','2027-04-06','2027-04-30','2027-06-09','2027-09-15','2027-09-28',
+  '2027-10-11','2027-10-25','2027-12-24','2027-12-31',
+]);
+function addBiz(k, n) { const d = parse(k); while (n > 0) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w && w < 6 && !TWSE_HOLIDAYS.has(iso(d))) n--; } return iso(d); }
+function settles() {   // 成交日＋2 個營業日交割（跳過週末與證交所休市日）
   if (!ST || !ST.trades) return [];
   const map = {};
   ST.trades.filter(t => /買進|賣出|融資|融券/.test(t.item)).forEach(t => {
@@ -468,6 +478,7 @@ function renderSettle(show) {
   const tip = $('#st-tip');
   tip.style.display = soon ? '' : 'none';
   tip.textContent = soon ? `${diff(soon.date) === 0 ? '今天' : '明天'}要扣款 ${money(soon.pay - soon.recv)}，請確認交割戶餘額是否足夠。` : '';
+  if (gs.some(g => g.date > '2027-12-31')) { tip.style.display = ''; tip.textContent = (tip.textContent ? tip.textContent + ' ' : '') + '（休市日曆涵蓋至 2027 年，之後的交割日未計國定假日，請留意更新）'; }
   $('#st-body').innerHTML = gs.map(settleRow).join('');
 }
 

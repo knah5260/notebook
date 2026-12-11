@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.1';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -2004,4 +2004,45 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
   }
   var prevRToday = rToday;
   rToday = function () { prevRToday(); renderDesk(); };
+})();
+
+// v2.4.1 工具開啟：載入中提示＋逾時（可能被網站拒絕嵌入）提示卡
+(function () {
+  var pg = document.getElementById('pg-web');
+  var fr = document.getElementById('web-f');
+  if (!pg || !fr || document.getElementById('nb-webload')) return;
+  var ov = document.createElement('div');
+  ov.id = 'nb-webload'; ov.className = 'nb-webload';
+  ov.innerHTML = '<div class="box"><div class="spin"></div>' +
+    '<div class="msg">工具載入中…</div>' +
+    '<button type="button" class="big">在瀏覽器開啟</button></div>';
+  pg.appendChild(ov);
+  var msg = ov.querySelector('.msg'), timer = 0, loaded = false;
+  ov.querySelector('.big').addEventListener('click', function () {
+    var u = document.getElementById('web-x').dataset.url;
+    if (u) window.open(u, '_blank');
+    ov.classList.remove('show');
+  });
+  fr.addEventListener('load', function () {
+    var s = fr.getAttribute('src') || '';
+    if (!s || s === 'about:blank') return;
+    loaded = true; clearTimeout(timer);
+    setTimeout(function () { ov.classList.remove('show', 'fail'); }, 250);
+  });
+  if (typeof openTool === 'function') {
+    var _openTool = openTool;
+    openTool = function (t) {
+      _openTool(t);
+      if (!pg.classList.contains('on')) return;
+      loaded = false;
+      msg.textContent = '「' + (t.name || '工具') + '」載入中…';
+      ov.classList.remove('fail'); ov.classList.add('show');
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (loaded || !pg.classList.contains('on')) return;
+        msg.innerHTML = '這個工具一直載入不完，可能是網站不允許嵌在其他頁面裡（白屏）。<br>改用瀏覽器開會比較穩。';
+        ov.classList.add('fail');
+      }, 6000);
+    };
+  }
 })();

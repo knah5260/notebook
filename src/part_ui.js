@@ -155,6 +155,7 @@ $('#th-list').addEventListener('click', e => { const b = e.target.closest('[data
 function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
 $('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
 const CHANGELOG = [
+  ['2.4.1', '2026-12-11', ['桌面版修側邊欄與篩選列被液態玻璃拉成巨型膠囊，選中狀態更清楚', '工具箱工具在桌面滿版開啟，加載入中提示；載入逾時（可能被網站拒絕嵌入）顯示提示卡與瀏覽器開啟按鈕']],
   ['2.4.0', '2026-12-11', ['桌面版今天頁改瀑布流排版，事情少時不再整欄空白', '桌面新增補位卡：接下來 7 天、本月小月曆（點日期跳行事曆）、本月花費分類、待辦總覽', '桌面天氣小窩場景加高']],
   ['2.3.9', '2026-12-11', ['Mac/桌面寬螢幕專屬介面：左側邊欄導航、今天頁多欄、行事曆寬版、鍵盤快捷鍵（1-5 切分頁、⌘K 搜尋、n 快速記錄、? 說明）']],
   ['2.3.8', '2026-12-11', ['新增史努比小角色：開心小跑＋揮手招呼的流暢動畫，在小角色設定裡勾選就會出現']],

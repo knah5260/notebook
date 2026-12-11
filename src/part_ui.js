@@ -145,6 +145,7 @@ $('#th-list').addEventListener('click', e => { const b = e.target.closest('[data
 function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
 $('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
 const CHANGELOG = [
+  ['2.3.4', '2026-12-11', ['小角色改成 2D 漫遊：不再固定車道，會斜向走、停留休息、偶爾小跳或看四周，遠近有透視縮放']],
   ['2.3.3', '2026-12-11', ['新增自動檢查更新：有新版本時上方會出現提示，點一下就更新，不用等快取過期']],
   ['2.3.2', '2026-12-11', ['修復小角色本體不見、只剩雨傘配件的問題', '生活環境背景改為純環境圖，寶可夢只以角色出現', '下雨撐傘、晴天墨鏡、冷天圍巾、夜晚睡帽疊加在角色身上']],
   ['2.3.1', '2026-12-11', ['小角色徹底去背（卡比獸白底、腳下白塊清除）', '走路改四幀循環動畫：雙腳交替邁步、百變怪壓扁拉長、伊布四腳交替', '生活場景加高、角色站在地面線加影子，不再像貼圖', '今天頁標題移到日期上面、左邊對齊','生活環境背景跟隨當下天氣自動換（晴/多雲/霧/雨/雷雨/夜晚）']],

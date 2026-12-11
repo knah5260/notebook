@@ -922,6 +922,9 @@ body[data-wxkind="sun"] .nb-pet2 img.pk-img{filter:brightness(1.05) saturate(1.0
 #nb-upd.show{transform:none}
 #nb-upd span{flex:1}
 #nb-upd button{border:0;background:rgba(255,255,255,.16);color:#fff;width:28px;height:28px;border-radius:14px;font-size:13px;flex-shrink:0}
+
+/* v2.3.4 2D 漫遊透視 */
+.nb-pet2{transform-origin:50% 100%}
 </style>
 <script>
 // 主題：跟隨系統（深色模式／淺色模式）、固定一個、或輪播（每次打開隨機一個）。記在這台裝置。
@@ -1185,7 +1188,7 @@ window.NB_ALLOW = ['wuhank970625@gmail.com'];   // 只有這些 Google 帳號能
 <script src="lg.js?v=2.3.1"></script>
 <script>
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.3.3';
+const APP_VERSION = '2.3.4';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -1914,6 +1917,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.3.4', '2026-12-11', ['小角色改成 2D 漫遊：不再固定車道，會斜向走、停留休息、偶爾小跳或看四周，遠近有透視縮放']],
   ['2.3.3', '2026-12-11', ['新增自動檢查更新：有新版本時上方會出現提示，點一下就更新，不用等快取過期']],
   ['2.3.2', '2026-12-11', ['修復小角色本體不見、只剩雨傘配件的問題', '生活環境背景改為純環境圖，寶可夢只以角色出現', '下雨撐傘、晴天墨鏡、冷天圍巾、夜晚睡帽疊加在角色身上']],
   ['2.3.1', '2026-12-11', ['小角色徹底去背（卡比獸白底、腳下白塊清除）', '走路改四幀循環動畫：雙腳交替邁步、百變怪壓扁拉長、伊布四腳交替', '生活場景加高、角色站在地面線加影子，不再像貼圖', '今天頁標題移到日期上面、左邊對齊','生活環境背景跟隨當下天氣自動換（晴/多雲/霧/雨/雷雨/夜晚）']],
@@ -2643,7 +2647,11 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
   }
   function place(id) {
     const st = PK[id]; if (!st) return;
-    st.el.style.transform = `translate(${st.x}px,${st.y}px)`;
+    // 透視感：越靠後（y 小）越小、z 低；越靠前越大、z 高，陰影跟著縮放
+    const depth = Math.max(0, Math.min(1, (st.y - 110) / Math.max(200, innerHeight - 320)));
+    const sc = .8 + depth * .38;
+    st.el.style.transform = `translate(${st.x}px,${st.y}px) scale(${sc})`;
+    st.el.style.zIndex = 20 + Math.round(depth * 30);
     st.el.querySelector('.pk-flip').style.transform = `scaleX(${st.dir})`;
   }
   function say(id, force) {
@@ -2670,7 +2678,14 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
           if (!k) { st.mode = 'home'; plan(id); return; }
           st.tx = 16 + Math.random() * Math.max(40, innerWidth - 110);
           st.ty = 150 + Math.random() * Math.max(60, innerHeight - 360);
-          st.then = () => setTimeout(() => { if (Math.random() < .3) say(id); go(k - 1); }, 1200 + Math.random() * 2600);
+          st.spMul = .8 + Math.random() * .5;
+          st.then = () => setTimeout(() => {
+            const roll = Math.random();
+            if (roll < .25) { const w = st.el.querySelector('.pk-wad'); w.classList.remove('pk-jump'); void w.offsetWidth; w.classList.add('pk-jump'); }
+            else if (roll < .5) { st.dir = -st.dir; place(id); setTimeout(() => { st.dir = -st.dir; place(id); }, 650); } // 停下看四周
+            if (Math.random() < .3) say(id);
+            go(k - 1);
+          }, 1400 + Math.random() * 3200);
         };
         go(1 + Math.floor(Math.random() * 3));
       } else plan(id);
@@ -2705,10 +2720,24 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
           st.el.classList.toggle('scarf', !!(c && c.temperature_2m < 17));
           st.el.classList.toggle('cap', h >= 22 || h < 6); }
         const img = st.el.querySelector('img.pk-img'), P = PETS[id];
-        if (img && P.workImg) { const src = st.mode === 'home' ? P.workImg : P.img; if (!img.src.endsWith(src.slice(-24))) img.src = src; }
+        if (img && P.workImg) { const src = (st.mode === 'home' && st.resting) ? P.workImg : P.img; if (!img.src.endsWith(src.slice(-24))) img.src = src; }
         if (st.drag) return;
-        if (st.mode === 'home') { const hm = homeSpot(id); if (hm) { st.tx = hm.x; st.ty = hm.y; } }
-        const dx = st.tx - st.x, dy = st.ty - st.y, d = Math.hypot(dx, dy), sp = (PETS[id].speed || 70) * dt;
+        if (st.mode === 'home') {
+          const home = $('#pet-home'), r = home && home.getBoundingClientRect();
+          const arrived = Math.hypot(st.tx - st.x, st.ty - st.y) < 4;
+          if (r && r.width && arrived) {
+            if (!st.restUntil) { st.restUntil = now + 2500 + Math.random() * 5000; st.resting = true; }
+            else if (now > st.restUntil) {
+              st.restUntil = 0; st.resting = false;
+              const s = sizeFor(id, selected().length);
+              st.tx = r.left + 8 + Math.random() * Math.max(20, r.width - s - 16);
+              st.ty = r.bottom - s - 2 - Math.random() * 36;   // 地面範圍內前後移動
+              st.spMul = .75 + Math.random() * .55;
+              if (Math.random() < .18) { const w = st.el.querySelector('.pk-wad'); w.classList.remove('pk-jump'); void w.offsetWidth; w.classList.add('pk-jump'); }
+            }
+          }
+        } else st.resting = false;
+        const dx = st.tx - st.x, dy = st.ty - st.y, d = Math.hypot(dx, dy), sp = (PETS[id].speed || 70) * (st.spMul || 1) * dt;
         if (Math.abs(dx) > 2) st.dir = dx < 0 ? -1 : 1;
         if (d <= Math.max(sp, 1.5)) {
           const wasWalk = st.el.classList.contains('walk');

@@ -335,3 +335,5 @@ body[data-wxkind="sun"] .nb-pet2 img.pk-img{filter:brightness(1.05) saturate(1.0
 #nb-upd.show{transform:none}
 #nb-upd span{flex:1}
 #nb-upd button{border:0;background:rgba(255,255,255,.16);color:#fff;width:28px;height:28px;border-radius:14px;font-size:13px;flex-shrink:0}
+/* v2.3.4 2D 漫遊透視 */
+.nb-pet2{transform-origin:50% 100%}

@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.2.2';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -296,8 +296,7 @@ function editMe() {
 }
 function rToday() {
   const d = new Date(), hr = d.getHours(), hs = homeSet(), nm = prof().name;
-  $('#td-hi').textContent = hr < 5 ? '夜深了' : hr < 11 ? '早安' : hr < 14 ? '午安' : hr < 18 ? '下午好' : '晚安';
-  $('#td-sub').textContent = `${nm ? nm + '・' : ''}${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${WK[d.getDay()]}`;
+  $('#td-sub').textContent = `${d.getMonth() + 1}/${d.getDate()} 週${WK[d.getDay()]}${nm ? '・' + nm : ''}`;
   renderCtx();
   const stack = $('#td-stack');
   homeOrder().forEach(k => { const el = stack.querySelector(`[data-sec="${k}"]`); if (el) stack.appendChild(el); });
@@ -729,6 +728,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.2.2', '2026-12-11 18:20', ['今天頁標題改成一行的提醒或問候（天氣卡已經提醒下雨就不重複），日期那行也不換行']],
   ['2.2.1', '2026-12-11 18:05', ['點開鍵盤時畫面不再自動放大，也不能雙指縮放', '快速記錄改用 iPhone 鍵盤的聽寫（App 模式下網頁語音辨識收不到聲音）']],
   ['2.2.0', '2026-12-11 18:30', ['工具箱的網站在 App 裡全螢幕打開，不再跳出瀏覽器畫面（左上角關閉，或從左邊緣往右滑返回）', '帳密整理工具搬進 App，點開直接用', 'Google 試算表的捷徑會直接跳到 Google 試算表 App', '今天頁右上角新增麥克風「快速記錄」：說或打一句話，自動分成記帳／行程／待辦／筆記／鬧鐘，並顯示分了幾句', '鬧鐘：透過 iPhone 捷徑在時鐘 App 建立真的鬧鐘', '小角色說話不再重複，會依時段和天氣說不同的話', '上午 10 點以後不再提醒當天的交割']],
   ['2.1.0', '2026-12-11 03:10', ['新增小角色「書包狐」：照書包上的狐狸娃娃做的']],
@@ -902,7 +902,28 @@ function ctxMsgs() {
   if (h < 12 && dueT.length && h >= 5) out.push({t: `今天有 ${dueT.length} 件待辦到期 📝`, k: 'todo', act: () => show('todo', true)});
   return out;
 }
-function renderCtx() { const m = ctxMsgs()[0]; const el = $('#td-ctx'); if (!el) return; el.textContent = m ? m.t : ''; el.style.display = m ? '' : 'none'; }
+// 標題那一行：有重要的事就寫提醒，天氣卡已經講過的（下雨）不重複；沒事就問候或關心
+function renderCtx() {
+  const HELLO = {
+  late: ['夜深了，早點休息', '該睡了，明天見 🌙', '今天辛苦了，晚安', '別熬夜太晚喔'],
+  morning: ['早安，今天也加油 ☀️', '早安！吃早餐了嗎？', '新的一天，慢慢來', '早安，先喝杯水吧'],
+  noon: ['午安，記得吃午餐 🍱', '中午了，休息一下', '午安，下午也加油'],
+  afternoon: ['下午好，記得喝水 💧', '下午了，撐住！', '累了就起來走走', '下午好，伸個懶腰吧'],
+  evening: ['晚安，今天辛苦了', '晚上好，晚餐吃了嗎？', '今天過得還好嗎？', '晚上了，放鬆一下吧 🛁']
+};
+  const h = new Date().getHours(), hs = homeSet();
+  const m = ctxMsgs().filter(x => !(x.k === 'rain' && hs.wx))[0];
+  let t = m ? m.t : '';
+  if (!t) { const pool = HELLO[h < 5 || h >= 23 ? 'late' : h < 11 ? 'morning' : h < 14 ? 'noon' : h < 18 ? 'afternoon' : 'evening']; t = pool[(new Date().getDate() * 7 + h) % pool.length]; }
+  const el = $('#td-hi'); if (el.textContent !== t) el.textContent = t;
+  fitTitle();
+}
+function fitTitle() {   // 一行放得下：太長就把字縮小，不換行
+  const el = $('#td-hi'); if (!el || !el.offsetParent) return;
+  let f = 30; el.style.fontSize = f + 'px';
+  while (el.scrollWidth > el.clientWidth + 1 && f > 15) { f -= 1; el.style.fontSize = f + 'px'; }
+}
+addEventListener('resize', () => fitTitle());
 
 // ---------- 小角色「糰糰」（原創）：住在天氣卡的小窩，會出門在今天頁自由走動 ----------
 // 小角色（全部原創）。共用：配件（傘、墨鏡、圍巾、睡帽）、眼睛位置 (25,40)/(39,40)

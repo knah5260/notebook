@@ -145,6 +145,7 @@ $('#th-list').addEventListener('click', e => { const b = e.target.closest('[data
 function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
 $('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
 const CHANGELOG = [
+  ['2.3.0', '2026-12-11', ['小角色新增卡比獸、異色百變怪（白毛帽）、皮卡丘、伊布，毛絨風格，可複選同時出現、走路左右搖晃', '天氣卡小窩換成小木屋生活環境', '新增四套主題：晴天草原、暮色小木屋、星夜螢火、櫻花野餐', '今天頁標題往上移、對齊日期']],
   ['1.5.0', '2026-12-10 22:30', ['預設主題改成暮色天空（側邊欄可換）', '今天頁的天氣有動畫：晴天、多雲、下雨、雷雨、霧、夜晚星空', '交割提醒：讀韭菜紀錄自己記的買賣，成交日＋2 個營業日顯示在今天頁和行事曆', '全站搜尋改成獨立頁，點搜尋框會從框裡長出「最近搜尋」', '新增側邊欄：資料試算表、重新整理、匯出記帳、資料統計、主題、今天頁顯示、更新紀錄', '修正主畫面模式導航列被下方黑邊擋住（需重新加入主畫面）']],
   ['1.4.0', '2026-12-10 21:40', ['今天頁：天氣、Claude 摘要、今日花費、今天的待辦', '新增記帳本', '捷徑可上傳照片當圖示', '行事曆加上本週時間軸與接下來三週']],
   ['1.3.0', '2026-12-10 21:15', ['本週時間軸、全部搜尋、工具箱改成捷徑格']],

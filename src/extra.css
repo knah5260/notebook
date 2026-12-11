@@ -262,3 +262,31 @@ body.nb-dopen #v-today{transform:translateX(var(--dw,300px))}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 input,textarea,select{font-size:16px!important}
 .nb-flash{animation:nbfl .9s ease 2}@keyframes nbfl{50%{color:#F5C451}}
+
+/* ===== v2.3.0 寶可夢小角色＋生活環境主題 ===== */
+#td-hi{margin:-8px 0 0 54px}
+#pet{display:none!important}
+.nb-home{height:96px;border-radius:18px;overflow:hidden;margin:12px 0 2px}
+.nb-home-env{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;filter:var(--env-filter,none)}
+.nb-home-tint{position:absolute;inset:0;background:var(--env-tint,transparent);pointer-events:none}
+.nb-home .hm-ground{display:none}
+.nb-pet2{position:fixed;left:0;top:0;z-index:20;opacity:0;pointer-events:none;transition:opacity .3s;touch-action:none;will-change:transform}
+.nb-pet2.on{opacity:1;pointer-events:auto}
+.nb-pet2 .pk-flip{transform-origin:50% 100%}
+.nb-pet2 .pk-wad{transform-origin:50% 100%}
+.nb-pet2 img.pk-img{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35));pointer-events:none;-webkit-user-drag:none}
+.nb-pet2 .pk-svg svg{display:block;width:100%;height:auto}
+.nb-pet2.walk .pk-wad{animation:pk-waddle .42s ease-in-out infinite}
+.nb-pet2:not(.walk) .pk-wad{animation:pk-breath 3.2s ease-in-out infinite}
+.nb-pet2.held .pk-wad{animation:none;transform:scale(1.08) rotate(-6deg)}
+.nb-pet2 .pk-jump{animation:pk-jump .5s cubic-bezier(.3,1.5,.5,1)}
+.nb-pet2.sleep img.pk-img{filter:brightness(.82) drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.nb-pet2.sleep::after{content:"z z";position:absolute;right:-4px;top:-6px;font-size:12px;font-weight:700;color:var(--tx);opacity:.75;animation:pzz 2.4s ease-in-out infinite}
+@keyframes pk-waddle{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-4px) rotate(5deg)}}
+@keyframes pk-breath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,.98)}}
+@keyframes pk-jump{0%{translate:0 0}40%{translate:0 -20px}70%{translate:0 0}85%{translate:0 -5px}100%{translate:0 0}}
+.nb-pet2 .nb-petb{bottom:calc(100% + 4px)}
+.nb-petc .nb-petpv img{width:58px;height:58px;object-fit:contain}
+.nb-petc .rd{border-radius:6px}
+.nb-petc.on .rd{background:#6CB8FF;border-color:#6CB8FF;box-shadow:inset 0 0 0 3px rgba(255,255,255,.85)}
+@media (prefers-reduced-motion:reduce){.nb-pet2 *{animation:none!important}}

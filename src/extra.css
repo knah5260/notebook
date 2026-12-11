@@ -256,3 +256,7 @@ body.nb-dopen #v-today{transform:translateX(var(--dw,300px))}
 .nb-vr.bad .nb-vk{background:rgba(245,196,81,.25)}
 .nb-vch{flex-wrap:wrap}.nb-vch button{font-size:12px;padding:4px 10px}
 .nb-steps{margin:0;padding-left:22px;line-height:1.9;font-size:15px}
+
+/* v2.2.1 不縮放：iPhone 遇到小於 16px 的輸入框會自動放大，統一 16px */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input,textarea,select{font-size:16px!important}

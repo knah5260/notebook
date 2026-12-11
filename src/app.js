@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.3.8';
+const APP_VERSION = '2.3.9';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -739,6 +739,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.3.9', '2026-12-11', ['Mac/桌面寬螢幕專屬介面：左側邊欄導航、今天頁多欄、行事曆寬版、鍵盤快捷鍵（1-5 切分頁、⌘K 搜尋、n 快速記錄、? 說明）']],
   ['2.3.8', '2026-12-11', ['新增史努比小角色：開心小跑＋揮手招呼的流暢動畫，在小角色設定裡勾選就會出現']],
   ['2.3.7', '2026-12-11', ['小角色全面換成流暢動畫：四隻走路與揮手都是連續動作，不再是幾張照片輪播', '更換 App 圖示：卡比獸探頭筆記本（Wuhank 簽名）']],
   ['2.3.6', '2026-12-11', ['新增早晚打卡：上午 12 點前、晚上半夜 1 點前各打一次，督促自己早晚都開 App 看有沒有事；連續天數、完美日、樹果收集，紀錄同步試算表', '新增明日預覽：傍晚 6 點後到半夜 1 點顯示明天白天的行程、待辦、交割與天氣（半夜 12 點多仍算睡前，預覽的是即將到來的白天）']],
@@ -1849,4 +1850,56 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
     frames:[WALK,WALK,WALK,WALK],
     lines:['（在狗屋上打字）小說開頭要怎麼寫呢…','我是王牌飛行員，出發！✈️','晚餐時間到了嗎？','（開心跳舞）今天也要快快樂樂','躺在屋頂上看雲最舒服了','查理布朗，你有看到我的餐盤嗎？']};
   [WALK,WAVE].forEach(function(src){var im=new Image();im.src=src;});
+})();
+
+// v2.3.9 Mac/桌面介面：側邊欄標頭＋鍵盤快捷鍵
+(function () {
+  var bar = document.getElementById('tabbar');
+  if (bar && !document.getElementById('nb-side-head')) {
+    var icon = document.querySelector('link[rel="apple-touch-icon"],link[rel="icon"]');
+    var head = document.createElement('div');
+    head.id = 'nb-side-head';
+    head.innerHTML = (icon ? '<img alt="" src="' + icon.href + '">' : '') +
+      '<div><div class="t">我的記事本</div><div class="v">v' +
+      (typeof APP_VERSION !== 'undefined' ? APP_VERSION : '') + '</div></div>';
+    bar.insertBefore(head, bar.firstChild);
+    var foot = document.createElement('div');
+    foot.id = 'nb-side-foot';
+    foot.innerHTML = '<kbd>1</kbd>–<kbd>5</kbd> 切分頁<br><kbd>⌘K</kbd> 搜尋　<kbd>n</kbd> 快速記錄<br><kbd>?</kbd> 快捷鍵說明';
+    bar.appendChild(foot);
+  }
+  var keys = document.createElement('div');
+  keys.id = 'nb-keys';
+  keys.innerHTML = '<div class="box"><b>鍵盤快捷鍵</b><br>' +
+    '<kbd>1</kbd>–<kbd>5</kbd> 今天 / 行事曆 / 待辦 / 筆記 / 工具箱<br>' +
+    '<kbd>⌘K</kbd> 或 <kbd>/</kbd> 全站搜尋<br>' +
+    '<kbd>n</kbd> 快速記錄<br><kbd>?</kbd> 顯示 / 關閉這份說明<br>' +
+    '<kbd>Esc</kbd> 關閉</div>';
+  document.body.appendChild(keys);
+  keys.addEventListener('click', function () { keys.classList.remove('show'); });
+  var VIEWS = ['today', 'cal', 'todo', 'notes', 'tools'];
+  document.addEventListener('keydown', function (e) {
+    if (window.innerWidth < 1024) return;
+    var t = e.target;
+    var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' ||
+      t.tagName === 'SELECT' || t.isContentEditable);
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      if (typeof openSearch === 'function') openSearch();
+      return;
+    }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key >= '1' && e.key <= '5') {
+      if (typeof show === 'function') show(VIEWS[+e.key - 1], true);
+    } else if (e.key === '/') {
+      e.preventDefault();
+      if (typeof openSearch === 'function') openSearch();
+    } else if (e.key === 'n' || e.key === 'N') {
+      if (typeof openVoice === 'function') openVoice();
+    } else if (e.key === '?') {
+      keys.classList.toggle('show');
+    } else if (e.key === 'Escape') {
+      keys.classList.remove('show');
+    }
+  });
 })();

@@ -1083,6 +1083,22 @@ body[data-wxkind="sun"] .nb-pet2 img.pk-img{filter:brightness(1.05) saturate(1.0
   #pg-web iframe{position:absolute;inset:0;width:100%;height:100%}
   .nb-webo{font-size:14px;padding:10px 18px;border-radius:16px}
 }
+
+/* ===== v2.4.2 iPad 橫放頂部霧狀遮擋修正 =====
+   根因：black-translucent 狀態列 + viewport-fit=cover，內容延伸到狀態列下；
+   桌面版 .view/.page 與 #tabbar 的固定 padding-top 蓋掉了 safe-area，
+   iPad 上標題與側邊欄頂部被狀態列霧層遮住（Mac 無狀態列所以正常）。 */
+@media (min-width:1024px){
+  .view,.page{padding-top:calc(30px + env(safe-area-inset-top,0px))}
+  #tabbar{padding-top:calc(26px + env(safe-area-inset-top,0px));
+    padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));
+    padding-left:calc(14px + env(safe-area-inset-left,0px))}
+  .view,.page{padding-right:calc(38px + env(safe-area-inset-right,0px))}
+  #pg-web{padding-top:0}
+}
+@media (min-width:1440px){
+  .view,.page{padding-right:calc(48px + env(safe-area-inset-right,0px))}
+}
 </style>
 <script>
 // 主題：跟隨系統（深色模式／淺色模式）、固定一個、或輪播（每次打開隨機一個）。記在這台裝置。
@@ -1346,7 +1362,7 @@ window.NB_ALLOW = ['wuhank970625@gmail.com'];   // 只有這些 Google 帳號能
 <script src="lg.js?v=2.3.1"></script>
 <script>
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.4.1';
+const APP_VERSION = '2.4.2';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -2086,6 +2102,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.4.2', '2026-12-11', ['修 iPad 橫放桌面版頂部被狀態列霧層遮住：標題與側邊欄頂部加上 safe-area 上距，Mac 與手機版不受影響']],
   ['2.4.1', '2026-12-11', ['桌面版修側邊欄與篩選列被液態玻璃拉成巨型膠囊，選中狀態更清楚', '工具箱工具在桌面滿版開啟，加載入中提示；載入逾時（可能被網站拒絕嵌入）顯示提示卡與瀏覽器開啟按鈕']],
   ['2.4.0', '2026-12-11', ['桌面版今天頁改瀑布流排版，事情少時不再整欄空白', '桌面新增補位卡：接下來 7 天、本月小月曆（點日期跳行事曆）、本月花費分類、待辦總覽', '桌面天氣小窩場景加高']],
   ['2.3.9', '2026-12-11', ['Mac/桌面寬螢幕專屬介面：左側邊欄導航、今天頁多欄、行事曆寬版、鍵盤快捷鍵（1-5 切分頁、⌘K 搜尋、n 快速記錄、? 說明）']],

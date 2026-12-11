@@ -20,7 +20,7 @@
       <button class="glassbtn" id="btn-me" aria-label="開啟選單"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="col" style="gap:2px;min-width:0"><h1 id="td-hi">今天</h1><span class="sub" id="td-sub"></span><span class="nb-ctx" id="td-ctx"></span></div>
     </div>
-    <span class="row" style="gap:8px"><button class="iconbtn" id="btn-search" aria-label="搜尋全部"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="iconbtn" id="btn-refresh" aria-label="重新整理"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button></span>
+    <span class="row" style="gap:8px"><button class="iconbtn" id="btn-voice" aria-label="快速記錄"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="iconbtn" id="btn-search" aria-label="搜尋全部"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="iconbtn" id="btn-refresh" aria-label="重新整理"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button></span>
   </div>
   <div class="row nb-tsrch" id="td-srch" style="display:none"><label class="search" for="gq" style="flex:1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="gq" placeholder="搜尋行程、待辦、筆記、記帳、捷徑" autocomplete="off" enterkeyhint="search"></label><button class="link" id="gq-x">取消</button></div>
   <div id="gq-res" class="col" style="gap:10px;display:none"></div>
@@ -111,6 +111,21 @@
 </section>
 
 <!-- 首頁顯示 -->
+<section class="page nb-web" id="pg-web" aria-label="工具">
+  <iframe id="web-f" title="工具" allow="clipboard-read; clipboard-write; camera; microphone; geolocation" referrerpolicy="no-referrer-when-downgrade"></iframe>
+  <div class="nb-webbar"><button class="glassbtn" id="web-x" data-back aria-label="關閉"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="web-t" class="nb-webt"></span><button class="link nb-webo" id="web-out">打不開？用瀏覽器</button></div>
+</section>
+
+<section class="page" id="pg-pw" aria-label="帳密整理">
+  <div class="phead"><button class="back" data-back aria-label="返回"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button><h1>帳密整理</h1></div>
+  <span class="note">貼上「帳號 ⇥ 密碼 ⇥ 名稱」，下面自動排好，按複製就能用。資料只在這個畫面處理，不會存檔或上傳。</span>
+  <div class="card col" style="gap:10px"><div class="row"><b>貼上原始資料</b><span class="row" style="gap:8px"><button class="small" id="pw-paste">貼上</button><button class="small" id="pw-clear">清空</button></span></div>
+    <textarea id="pw-in" class="nb-pwt" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="帳號	密碼	名稱"></textarea>
+    <div class="row" style="justify-content:flex-start;gap:16px"><label class="nb-ck"><input type="checkbox" id="pw-en" checked>英文名稱轉中文</label><label class="nb-ck"><input type="checkbox" id="pw-dup">重複帳號只留一筆</label></div></div>
+  <div class="card col" style="gap:10px"><div class="row"><b>整理結果 <span class="lbl" id="pw-n">0 筆</span></b><button class="small pri" id="pw-copy">複製</button></div>
+    <textarea id="pw-out" class="nb-pwt" readonly spellcheck="false"></textarea><span class="nb-tip" id="pw-msg" style="white-space:pre-wrap"></span></div>
+</section>
+
 <section class="page" id="pg-pet" aria-label="小角色">
   <div class="phead"><button class="back" data-back aria-label="返回"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button><h1>小角色</h1></div>
   <span class="note">選一隻住在今天頁的小角色，隨時可以換。設定會同步到 iPhone 和 iPad。</span>

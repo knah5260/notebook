@@ -155,6 +155,7 @@ $('#th-list').addEventListener('click', e => { const b = e.target.closest('[data
 function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
 $('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
 const CHANGELOG = [
+  ['2.3.7', '2026-12-11', ['小角色全面換成流暢動畫：四隻走路與揮手都是連續動作，不再是幾張照片輪播', '更換 App 圖示：卡比獸探頭筆記本（Wuhank 簽名）']],
   ['2.3.6', '2026-12-11', ['新增早晚打卡：上午 12 點前、晚上半夜 1 點前各打一次，督促自己早晚都開 App 看有沒有事；連續天數、完美日、樹果收集，紀錄同步試算表', '新增明日預覽：傍晚 6 點後到半夜 1 點顯示明天白天的行程、待辦、交割與天氣（半夜 12 點多仍算睡前，預覽的是即將到來的白天）']],
   ['2.3.5', '2026-12-11', ['交割提醒加上證交所休市日判斷（2026-2027 年，含春節連假與補假），T+2 遇假日自動順延；春節前僅交割日照算營業日']],
   ['2.3.4', '2026-12-11', ['小角色改成 2D 漫遊：不再固定車道，會斜向走、停留休息、偶爾小跳或看四周，遠近有透視縮放']],

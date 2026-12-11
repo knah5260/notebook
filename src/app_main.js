@@ -171,7 +171,7 @@ const pref = k => ((S.prefs || []).find(x => x.id === k) || {}).value || '';
 function prof() { return {name: pref('name') || (ME && ME.name) || '', pic: pref('avatar') || (ME && ME.picture) || ''}; }
 function renderMe() {
   const p = prof(), im = p.pic ? `<img alt="" referrerpolicy="no-referrer" src="${esc(p.pic)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : esc((p.name || '我').slice(0, 1));
-  $('#dr-av').innerHTML = im; $('#dr-name').textContent = p.name || '我的記事本';
+  $('#dr-av').innerHTML = im; $('#dr-name').textContent = p.name || '生活助理';
 }
 function editMe() {
   const p = prof();
@@ -730,7 +730,7 @@ function showLogin(msg) { document.body.classList.add('nb-out'); $$('.view').for
   S = norm(NB.cached()); show('today', false); renderMe(); loadWx();
   try {
     ME = await NB.me();
-    if (!NB.allowed(ME.email)) { NB.signOut(); return showLogin('這個記事本只開放給本人使用（' + ME.email + ' 不在名單內）'); }
+    if (!NB.allowed(ME.email)) { NB.signOut(); return showLogin('這個生活助理只開放給本人使用（' + ME.email + ' 不在名單內）'); }
     $('#dr-status').textContent = ME.email || '已連線到 Google 試算表';
     renderMe();
     await refresh();

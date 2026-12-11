@@ -729,7 +729,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
-  ['2.2.1', '2026-12-11 18:05', ['點開鍵盤時畫面不再自動放大，也不能雙指縮放']],
+  ['2.2.1', '2026-12-11 18:05', ['點開鍵盤時畫面不再自動放大，也不能雙指縮放', '快速記錄改用 iPhone 鍵盤的聽寫（App 模式下網頁語音辨識收不到聲音）']],
   ['2.2.0', '2026-12-11 18:30', ['工具箱的網站在 App 裡全螢幕打開，不再跳出瀏覽器畫面（左上角關閉，或從左邊緣往右滑返回）', '帳密整理工具搬進 App，點開直接用', 'Google 試算表的捷徑會直接跳到 Google 試算表 App', '今天頁右上角新增麥克風「快速記錄」：說或打一句話，自動分成記帳／行程／待辦／筆記／鬧鐘，並顯示分了幾句', '鬧鐘：透過 iPhone 捷徑在時鐘 App 建立真的鬧鐘', '小角色說話不再重複，會依時段和天氣說不同的話', '上午 10 點以後不再提醒當天的交割']],
   ['2.1.0', '2026-12-11 03:10', ['新增小角色「書包狐」：照書包上的狐狸娃娃做的']],
   ['2.0.0', '2026-12-11 03:00', ['新增小角色設定：糰糰、呼嚕熊、跳跳狐、麻吉，隨心情換（側邊欄 → 小角色）；每隻走路速度、出門頻率、說的話都不同']],
@@ -1267,8 +1267,10 @@ function openVoice() {
     <div class="col" id="v-res" style="gap:10px"></div>
     <button class="primary" id="v-ok" disabled>全部存進去</button>`);
   const ta = $('#v-t'), st = $('#v-st');
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  st.textContent = SR ? '按麥克風開始說話，說完再按一次。也可以直接打字。' : '這台裝置的 App 模式不支援網頁語音辨識：點輸入框，按鍵盤上的 🎤 用 iPhone 聽寫就可以。';
+  // iPhone 加到主畫面的 App 模式下，網頁語音辨識會啟動但收不到聲音，所以直接改用鍵盤上的聽寫
+  const iosApp = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+  const SR = iosApp ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+  st.innerHTML = SR ? '按麥克風開始說話，說完再按一次。也可以直接打字。' : '<b>按鍵盤右下角（或空白鍵旁）的 🎤 開始說話</b>，說完按一下鍵盤上的 🎤 或任何地方停止，下面會自動分類。';
   let rec = null, on = false, base = '';
   const parse = () => { VR = splitSay(ta.value).map(parseOne).filter(Boolean); draw(); };
   const draw = () => {
@@ -1283,12 +1285,13 @@ function openVoice() {
     draw();
   });
   $('#v-mic').onclick = () => {
-    if (!SR) { ta.focus(); return; }
+    if (!SR) { ta.focus(); st.classList.remove('nb-flash'); void st.offsetWidth; st.classList.add('nb-flash'); return; }
     if (on) { rec && rec.stop(); return; }
     rec = new SR(); rec.lang = 'zh-TW'; rec.interimResults = true; rec.continuous = true; base = ta.value ? ta.value + '\n' : '';
     rec.onresult = ev => { let txt = ''; for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript; ta.value = base + txt; parse(); };
     rec.onerror = ev => { st.textContent = ev.error === 'not-allowed' ? '沒有麥克風權限：可以改用鍵盤上的 🎤 聽寫。' : '語音辨識停止了（' + ev.error + '），可以再按一次或用鍵盤聽寫。'; };
     rec.onend = () => { on = false; $('#v-mic').classList.remove('on'); };
+    clearTimeout(rec._w); rec._w = setTimeout(() => { if (on && !ta.value.trim()) { rec.stop(); st.innerHTML = '<b>沒有收到聲音</b>：改用鍵盤上的 🎤 聽寫試試。'; ta.focus(); } }, 6000);
     try { rec.start(); on = true; $('#v-mic').classList.add('on'); st.textContent = '在聽…說完按一下麥克風停止。'; } catch (e) { st.textContent = '無法啟動語音辨識，請用鍵盤上的 🎤 聽寫。'; }
   };
   $('#v-x').onclick = () => { rec && on && rec.stop(); closeSheet(); };

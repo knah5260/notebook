@@ -1043,6 +1043,46 @@ body[data-wxkind="sun"] .nb-pet2 img.pk-img{filter:brightness(1.05) saturate(1.0
   #td-stack{columns:3}
   .nb-home{height:176px}
 }
+
+/* ===== v2.4.1 桌面修正：液態玻璃膠囊拉伸＋工具滿版 ===== */
+/* 工具載入提示（全尺寸） */
+.nb-webload{position:absolute;inset:0;z-index:5;display:none;align-items:center;
+  justify-content:center;background:rgba(16,18,24,.72);color:#fff;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:24px}
+.nb-webload.show{display:flex}
+.nb-webload .box{max-width:420px;text-align:center;line-height:1.7}
+.nb-webload .spin{width:42px;height:42px;margin:0 auto 16px;border-radius:50%;
+  border:4px solid rgba(255,255,255,.25);border-top-color:#6cb8ff;
+  animation:nb-wspin .8s linear infinite}
+@keyframes nb-wspin{to{transform:rotate(360deg)}}
+.nb-webload .big{display:none;margin-top:18px;border:0;border-radius:14px;
+  padding:14px 28px;font-size:16px;font-weight:700;background:#6cb8ff;
+  color:#0b1830;cursor:pointer}
+.nb-webload.fail .spin{display:none}
+.nb-webload.fail .big{display:inline-block}
+@media (min-width:1024px){
+  /* 液態玻璃引擎把直式側邊欄/被拉高的篩選列當橫向膠囊繪製 -> 桌面停用其畫布與高亮 */
+  #tabbar canvas,.chips canvas,.seg canvas,.kinds canvas,.inst-tabs canvas,
+  #tabbar .lg-hl,.chips .lg-hl,.seg .lg-hl,.gthumb,.glide-lens{display:none!important}
+  /* 側邊欄改正常玻璃面板 */
+  #tabbar{border-radius:0;background:linear-gradient(180deg,rgba(58,63,74,.42),rgba(28,31,38,.5));
+    box-shadow:inset -1px 0 0 rgba(255,255,255,.10)}
+  #tabbar button{color:inherit;opacity:.82}
+  #tabbar button.on{opacity:1;background:rgba(108,184,255,.34);color:#fff;
+    font-weight:700;box-shadow:inset 0 0 0 1px rgba(150,200,255,.45)}
+  /* 篩選 chips 正常高度，不被 grid 拉高 */
+  .chips{height:44px;align-self:start;flex:none;align-items:center}
+  .chips button{height:32px}
+  .chips button.on{background:var(--acc,#6cb8ff);border-color:transparent;
+    color:#14100a;font-weight:700}
+  #v-cal>#td-filt,#v-cal>#day-list,#v-cal>#up-list{align-self:start}
+  .seg{align-self:start}
+  /* 工具頁滿版：不受桌面內容區 left/padding/max-width 影響 */
+  #pg-web{left:0!important;right:0;padding:0!important}
+  #pg-web>*{max-width:none}
+  #pg-web iframe{position:absolute;inset:0;width:100%;height:100%}
+  .nb-webo{font-size:14px;padding:10px 18px;border-radius:16px}
+}
 </style>
 <script>
 // 主題：跟隨系統（深色模式／淺色模式）、固定一個、或輪播（每次打開隨機一個）。記在這台裝置。
@@ -1306,7 +1346,7 @@ window.NB_ALLOW = ['wuhank970625@gmail.com'];   // 只有這些 Google 帳號能
 <script src="lg.js?v=2.3.1"></script>
 <script>
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.1';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -2046,6 +2086,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.4.1', '2026-12-11', ['桌面版修側邊欄與篩選列被液態玻璃拉成巨型膠囊，選中狀態更清楚', '工具箱工具在桌面滿版開啟，加載入中提示；載入逾時（可能被網站拒絕嵌入）顯示提示卡與瀏覽器開啟按鈕']],
   ['2.4.0', '2026-12-11', ['桌面版今天頁改瀑布流排版，事情少時不再整欄空白', '桌面新增補位卡：接下來 7 天、本月小月曆（點日期跳行事曆）、本月花費分類、待辦總覽', '桌面天氣小窩場景加高']],
   ['2.3.9', '2026-12-11', ['Mac/桌面寬螢幕專屬介面：左側邊欄導航、今天頁多欄、行事曆寬版、鍵盤快捷鍵（1-5 切分頁、⌘K 搜尋、n 快速記錄、? 說明）']],
   ['2.3.8', '2026-12-11', ['新增史努比小角色：開心小跑＋揮手招呼的流暢動畫，在小角色設定裡勾選就會出現']],
@@ -3597,6 +3638,47 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
   }
   var prevRToday = rToday;
   rToday = function () { prevRToday(); renderDesk(); };
+})();
+
+// v2.4.1 工具開啟：載入中提示＋逾時（可能被網站拒絕嵌入）提示卡
+(function () {
+  var pg = document.getElementById('pg-web');
+  var fr = document.getElementById('web-f');
+  if (!pg || !fr || document.getElementById('nb-webload')) return;
+  var ov = document.createElement('div');
+  ov.id = 'nb-webload'; ov.className = 'nb-webload';
+  ov.innerHTML = '<div class="box"><div class="spin"></div>' +
+    '<div class="msg">工具載入中…</div>' +
+    '<button type="button" class="big">在瀏覽器開啟</button></div>';
+  pg.appendChild(ov);
+  var msg = ov.querySelector('.msg'), timer = 0, loaded = false;
+  ov.querySelector('.big').addEventListener('click', function () {
+    var u = document.getElementById('web-x').dataset.url;
+    if (u) window.open(u, '_blank');
+    ov.classList.remove('show');
+  });
+  fr.addEventListener('load', function () {
+    var s = fr.getAttribute('src') || '';
+    if (!s || s === 'about:blank') return;
+    loaded = true; clearTimeout(timer);
+    setTimeout(function () { ov.classList.remove('show', 'fail'); }, 250);
+  });
+  if (typeof openTool === 'function') {
+    var _openTool = openTool;
+    openTool = function (t) {
+      _openTool(t);
+      if (!pg.classList.contains('on')) return;
+      loaded = false;
+      msg.textContent = '「' + (t.name || '工具') + '」載入中…';
+      ov.classList.remove('fail'); ov.classList.add('show');
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (loaded || !pg.classList.contains('on')) return;
+        msg.innerHTML = '這個工具一直載入不完，可能是網站不允許嵌在其他頁面裡（白屏）。<br>改用瀏覽器開會比較穩。';
+        ov.classList.add('fail');
+      }, 6000);
+    };
+  }
 })();
 </script>
 </body>

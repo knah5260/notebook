@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.3.5';
+const APP_VERSION = '2.3.6';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -739,6 +739,7 @@ $('#hs-form').addEventListener('click', e => {
   render();
 });
 const CHANGELOG = [
+  ['2.3.6', '2026-12-11', ['新增早晚打卡：上午 12 點前、晚上半夜 1 點前各打一次，督促自己早晚都開 App 看有沒有事；連續天數、完美日、樹果收集，紀錄同步試算表', '新增明日預覽：傍晚 6 點後到半夜 1 點顯示明天白天的行程、待辦、交割與天氣（半夜 12 點多仍算睡前，預覽的是即將到來的白天）']],
   ['2.3.5', '2026-12-11', ['交割提醒加上證交所休市日判斷（2026-2027 年，含春節連假與補假），T+2 遇假日自動順延；春節前僅交割日照算營業日']],
   ['2.3.4', '2026-12-11', ['小角色改成 2D 漫遊：不再固定車道，會斜向走、停留休息、偶爾小跳或看四周，遠近有透視縮放']],
   ['2.3.3', '2026-12-11', ['新增自動檢查更新：有新版本時上方會出現提示，點一下就更新，不用等快取過期']],
@@ -1677,4 +1678,148 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
   setTimeout(check, 1500);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
   addEventListener('focus', check);
+})();
+
+
+// v2.3.6 早晚打卡＋明日預覽（邏輯日以凌晨 01:00 為界：00:00-00:59 仍算前一天睡前）
+(function () {
+  // ---- 邏輯日核心（獨立函式，方便測試）----
+  function logicOf(now) {
+    var h = now.getHours();
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (h < 1) d.setDate(d.getDate() - 1);            // 半夜 12 點多仍屬前一個邏輯日
+    var slot = (h >= 1 && h < 12) ? 'am' : 'pm';      // 上午打卡 01:00-12:00 前；晚上 12:00-次日 01:00 前
+    var preview = h >= 18 || h < 1;                   // 明日預覽 18:00 後出現、01:00 消失
+    var t = new Date(d); t.setDate(t.getDate() + 1);  // 預覽目標＝邏輯日的明天（00:xx 時即將到來的白天）
+    return {day: iso(d), slot: slot, preview: preview, target: iso(t)};
+  }
+  window.__nbLogicOf = logicOf;
+
+  if (!HOME.some(function (x) { return x[0] === 'checkin'; })) HOME.push(['checkin', '早晚打卡']);
+  if (!HOME.some(function (x) { return x[0] === 'preview'; })) HOME.push(['preview', '明日預覽（傍晚後）']);
+
+  function ckData() {
+    var o = {days: {}, berries: 0};
+    try { var p = JSON.parse(pref('checkin') || '{}'); if (p && p.days) o = p; } catch (e) {}
+    if (!o.days) o.days = {}; if (!o.berries) o.berries = 0;
+    return o;
+  }
+  function streaks(data, day) {
+    var has = function (k) { return !!(data.days[k] && data.days[k].length); };
+    var full = function (k) { var a = data.days[k] || []; return a.indexOf('am') >= 0 && a.indexOf('pm') >= 0; };
+    var shift = function (k, n) { var d = parse(k); d.setDate(d.getDate() + n); return iso(d); };
+    var cur = has(day) ? day : shift(day, -1), s = 0;
+    while (has(cur)) { s++; cur = shift(cur, -1); }
+    var perfectTotal = Object.keys(data.days).filter(full).length;
+    return {streak: s, perfectTotal: perfectTotal, todayFull: full(day)};
+  }
+  function ensureCards() {
+    var stack = $('#td-stack'); if (!stack) return null;
+    var ck = $('#ck-card'), pv = $('#pv-card');
+    if (!ck) {
+      ck = document.createElement('div');
+      ck.className = 'card col'; ck.id = 'ck-card'; ck.dataset.sec = 'checkin';
+      ck.style.gap = '10px';
+      stack.insertBefore(ck, stack.firstChild);
+    }
+    if (!pv) {
+      pv = document.createElement('div');
+      pv.className = 'card col'; pv.id = 'pv-card'; pv.dataset.sec = 'preview';
+      pv.style.gap = '8px';
+      stack.insertBefore(pv, ck.nextSibling);
+    }
+    return {ck: ck, pv: pv};
+  }
+  function slotHtml(label, state, active) {
+    var mark = state === 'done' ? '✓' : state === 'missed' ? '—' : '○';
+    var txt = state === 'done' ? '已打卡' : state === 'missed' ? '未打卡' : active ? '現在可以打卡' : '還沒到';
+    var colr = state === 'done' ? 'var(--up,#2e9e6b)' : 'var(--tx2,#888)';
+    return '<div style="flex:1;text-align:center;padding:10px 4px;border-radius:14px;background:color-mix(in srgb,' + colr + ' 10%,transparent)">' +
+      '<div style="font-size:20px;color:' + colr + '">' + mark + '</div>' +
+      '<b style="font-size:14px">' + label + '</b><div class="lbl">' + txt + '</div></div>';
+  }
+  function renderCheckin(el, L) {
+    var data = ckData(), done = data.days[L.day] || [];
+    var amDone = done.indexOf('am') >= 0, pmDone = done.indexOf('pm') >= 0;
+    var amState = amDone ? 'done' : L.slot === 'am' ? 'open' : 'missed';
+    var pmState = pmDone ? 'done' : L.slot === 'pm' ? 'open' : 'wait';
+    var st = streaks(data, L.day);
+    var evN = S.events.filter(function (e) { return e.date === L.day && !e.done; }).length;
+    var tdN = S.todos.filter(function (t) { return !t.done && t.due && t.due <= L.day; }).length;
+    var canDo = (L.slot === 'am' && !amDone) || (L.slot === 'pm' && !pmDone);
+    var btn = canDo
+      ? '<button class="primary" id="ck-btn">' + (L.slot === 'am' ? '上午打卡' : '晚上打卡') + '：我看過今天的事了</button>'
+      : '<span class="note" style="text-align:center">' + (st.todayFull ? '今天早晚都打卡了，完美日！' : L.slot === 'am' ? '上午已打卡，晚上再來看一次' : '晚上已打卡，早點休息') + '</span>';
+    el.innerHTML =
+      '<div class="row"><b class="nb-ct">早晚打卡</b><span class="lbl">連續 ' + st.streak + ' 天・樹果 ' + data.berries + ' 顆' + (st.perfectTotal ? '・完美日 ' + st.perfectTotal + ' 天' : '') + '</span></div>' +
+      '<div class="row" style="gap:10px">' + slotHtml('上午（12 點前）', amState, L.slot === 'am') + slotHtml('晚上（半夜 1 點前）', pmState, L.slot === 'pm') + '</div>' +
+      '<span class="note">今天行程 ' + evN + ' 件・到期未完成待辦 ' + tdN + ' 件，確認看過再打卡。</span>' + btn;
+    var b = $('#ck-btn', el);
+    if (b) b.onclick = function () { doCheckin(L); };
+  }
+  async function doCheckin(L) {
+    var data = ckData(), done = data.days[L.day] || (data.days[L.day] = []);
+    if (done.indexOf(L.slot) >= 0) return;
+    done.push(L.slot);
+    var perfect = done.indexOf('am') >= 0 && done.indexOf('pm') >= 0;
+    data.berries += perfect ? 2 : 1;   // 每次 1 顆樹果，早晚全完成額外獎勵 1 顆
+    var keys = Object.keys(data.days).sort();
+    while (keys.length > 400) delete data.days[keys.shift()];
+    var it = {id: 'checkin', value: JSON.stringify(data), updated: Date.now()};
+    var i = S.prefs.findIndex(function (x) { return x.id === 'checkin'; });
+    if (i >= 0) S.prefs[i] = it; else S.prefs.push(it);
+    renderCards();
+    document.querySelectorAll('.nb-pet2 .pk-wad').forEach(function (w) {
+      w.classList.remove('pk-jump'); void w.offsetWidth; w.classList.add('pk-jump');
+    });
+    toast(perfect ? '完美日！寶可夢們很開心，樹果 +2' : (L.slot === 'am' ? '上午打卡完成，樹果 +1' : '晚上打卡完成，樹果 +1'), 2200);
+    try { await NB.put('prefs', it); } catch (e) { toast('打卡同步失敗：' + e.message); }
+  }
+  function renderPreview(el, L) {
+    var d = parse(L.target);
+    var evs = S.events.filter(function (e) { return e.date === L.target; }).sort(byDate);
+    var tds = S.todos.filter(function (t) { return !t.done && t.due && t.due <= L.target; }).sort(todoSort);
+    var st = null; try { st = settleOn(L.target); } catch (e) {}
+    var wx = '';
+    if (wxData && wxData.daily && wxData.daily.time) {
+      var i = wxData.daily.time.indexOf(L.target);
+      if (i >= 0) {
+        var wc = WX[wxData.daily.weather_code[i]] || ['—', ''];
+        var rain = wxData.daily.precipitation_probability_max[i];
+        wx = wc[1] + ' ' + wc[0] + '・' + Math.round(wxData.daily.temperature_2m_min[i]) + '–' + Math.round(wxData.daily.temperature_2m_max[i]) + '°・降雨 ' + rain + '%' + (rain >= 50 ? '，記得帶傘' : '');
+      }
+    }
+    var rows = [];
+    if (wx) rows.push('<span class="note" style="font-size:14px;color:var(--tx)">天氣：' + esc(wx) + '</span>');
+    evs.slice(0, 6).forEach(function (e) {
+      rows.push('<span class="note" style="font-size:14px;color:var(--tx)">・' + esc(e.time || '整天') + ' ' + esc(e.title) + (e.course ? '（' + esc(e.course) + '）' : '') + ' ' + tag(e.type || '其他', col(e.type)) + '</span>');
+    });
+    if (evs.length > 6) rows.push('<span class="lbl">…還有 ' + (evs.length - 6) + ' 件行程</span>');
+    if (tds.length) rows.push('<span class="note" style="font-size:14px;color:var(--tx)">待辦：' + tds.length + ' 件到期' + (tds.some(function (t) { return t.due < L.target; }) ? '（含逾期）' : '') + '，最優先「' + esc(tds[0].title) + '」</span>');
+    if (st) {
+      var net = st.recv - st.pay;
+      rows.push('<span class="note" style="font-size:14px;color:var(--tx)">交割：' + (net < 0 ? '應付' : '應收') + ' ' + money(Math.abs(net)) + (net < 0 ? '，確認交割戶餘額' : '') + '</span>');
+    }
+    if (!rows.length) rows.push('<span class="note">明天沒有行程、待辦或交割，可以輕鬆一點。</span>');
+    el.innerHTML = '<div class="row"><b class="nb-ct">明日預覽</b><span class="lbl">' + (d.getMonth() + 1) + '/' + d.getDate() + ' 週' + WK[d.getDay()] + '</span></div>' + rows.join('');
+  }
+  var lastSig = '';
+  function renderCards() {
+    var cards = ensureCards(); if (!cards) return;
+    var L = logicOf(new Date()), hs = homeSet();
+    cards.ck.style.display = hs.checkin ? '' : 'none';
+    if (hs.checkin) renderCheckin(cards.ck, L);
+    var showPv = hs.preview && L.preview;
+    cards.pv.style.display = showPv ? '' : 'none';
+    if (showPv) renderPreview(cards.pv, L);
+    lastSig = L.day + '|' + L.slot + '|' + L.preview + '|' + (wxData ? wxAt : 0);
+  }
+  var prevRToday = rToday;
+  rToday = function () { prevRToday(); renderCards(); };
+  setInterval(function () {
+    var L = logicOf(new Date());
+    var sig = L.day + '|' + L.slot + '|' + L.preview + '|' + (wxData ? wxAt : 0);
+    if (sig !== lastSig && current === 'today') renderCards();
+  }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && current === 'today') renderCards(); });
 })();

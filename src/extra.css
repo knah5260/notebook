@@ -305,3 +305,19 @@ input,textarea,select{font-size:16px!important}
 .nb-pet2.walk::before{animation:pk-shadow .42s ease-in-out infinite}
 @keyframes pk-shadow{0%,100%{transform:scaleX(1);opacity:.9}50%{transform:scaleX(.82);opacity:.65}}
 .nb-pet2 img.pk-img{filter:drop-shadow(0 2px 3px rgba(0,0,0,.28))}
+
+/* v2.3.1 生活背景跟隨天氣 */
+.nb-home .hm-wx{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+.nb-home.wx-rain .hm-wx,.nb-home.wx-storm .hm-wx{background:repeating-linear-gradient(105deg,transparent 0 9px,rgba(200,225,255,.20) 9px 10px,transparent 10px 19px);animation:hm-rain .45s linear infinite}
+@keyframes hm-rain{to{background-position:-38px 76px}}
+.nb-home.wx-storm .nb-home-env{filter:brightness(.72) saturate(.85)}
+.nb-home.wx-storm .hm-wx::after{content:"";position:absolute;inset:0;background:rgba(255,255,240,.85);opacity:0;animation:hm-flash 7s infinite}
+@keyframes hm-flash{0%,88%,92%,100%{opacity:0}89%{opacity:.5}90.5%{opacity:.08}91%{opacity:.35}}
+.nb-home.wx-fog .nb-home-env{filter:blur(1.2px) brightness(1.02) saturate(.55)}
+.nb-home.wx-fog .hm-wx{background:linear-gradient(180deg,rgba(230,238,245,.28),rgba(230,238,245,.5));animation:hm-fog 9s ease-in-out infinite alternate}
+@keyframes hm-fog{to{transform:translateX(4%)}}
+.nb-home.wx-cloud .nb-home-env,.nb-home.wx-night-cloud .nb-home-env{filter:brightness(.94) saturate(.85)}
+.nb-home.wx-sun .hm-wx{background:radial-gradient(45% 70% at 86% 0%,rgba(255,230,150,.5),transparent 65%)}
+body[data-wxkind="rain"] .nb-pet2 img.pk-img,body[data-wxkind="storm"] .nb-pet2 img.pk-img{filter:brightness(.9) saturate(.94) drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+body[data-wxkind="fog"] .nb-pet2 img.pk-img{filter:brightness(1.0) saturate(.8) drop-shadow(0 2px 3px rgba(0,0,0,.22))}
+body[data-wxkind="sun"] .nb-pet2 img.pk-img{filter:brightness(1.05) saturate(1.05) drop-shadow(0 2px 3px rgba(0,0,0,.26))}

@@ -5,7 +5,7 @@
 - 網址：https://knah5260.github.io/notebook/
 - 只開放本人的 Google 帳號登入（`index.html` 裡的 `NB_ALLOW`）
 - 資料存在自己 Google 雲端硬碟的試算表「我的記事本（App 資料）」，分頁：行程、筆記、工具、說明
-- Claude 透過 Google 試算表直接新增、修改列；App 回到前景時會重新讀取
+- Muse 透過 Google 試算表直接新增、修改列；App 回到前景時會重新讀取
 
 ## 資料格式
 

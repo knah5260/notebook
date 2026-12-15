@@ -140,7 +140,7 @@ function briefSections(body) {   // 「## 標題」分段
 }
 function renderBrief() {
   const b = briefToday();
-  if (!b) { $('#br-short').innerHTML = '<span class="note">今天還沒有摘要。每天早上 8 點（週六除外）Claude 會自動彙整，也可以按右上角的重整請 Claude 現在彙整。</span>'; $('#br-full').style.visibility = 'hidden'; return; }
+  if (!b) { $('#br-short').innerHTML = '<span class="note">今天還沒有摘要。每天早上約 7:30 Muse 會自動彙整，也可以按右上角的重整看說明。</span>'; $('#br-full').style.visibility = 'hidden'; return; }
   $('#br-full').style.visibility = '';
   const secs = briefSections(b.body).slice(0, 3);
   const up = +b.updated ? new Date(+b.updated) : null;
@@ -159,7 +159,7 @@ function renderSpendCard() {
   $('#sp-today').textContent = money(sum);
   $('#sp-sub').textContent = (t.length ? t.length + ' 筆' : '今天還沒記') + '・本月 ' + money(ms);
 }
-const HOME = [['wx', '天氣'], ['brief', 'Claude AI 摘要'], ['settle', '交割提醒（韭菜紀錄）'], ['spend', '今日花費'], ['events', '今天的行程'], ['todos', '今天的待辦']];
+const HOME = [['wx', '天氣'], ['brief', 'Muse AI 摘要'], ['settle', '交割提醒（韭菜紀錄）'], ['spend', '今日花費'], ['events', '今天的行程'], ['todos', '今天的待辦']];
 function homeSet() { let o = {}; try { o = JSON.parse(localStorage.getItem('nbHome') || '{}'); } catch (e) {} HOME.forEach(([k]) => { if (o[k] === undefined) o[k] = true; }); return o; }
 function homeOrder() {   // 今天頁區塊的排列順序（側邊欄 → 今天頁顯示 可以調）
   let a = []; try { a = JSON.parse(localStorage.getItem('nbHomeOrder') || '[]'); } catch (e) {}
@@ -247,7 +247,7 @@ function rCal() {
   const up = S.events.filter(e => ok(e) && diff(e.date) >= 0 && diff(e.date) <= 21).sort(byDate);
   let u = '';
   if (over.length) u += '<span class="sec">逾期未完成</span><div class="list">' + over.map(e => evRow(e)).join('') + '</div>';
-  u += '<span class="sec">接下來三週</span>' + (up.length ? '<div class="list">' + up.map(e => evRow(e)).join('') + '</div>' : empty('三週內沒有排程', '在跟 Claude 的對話裡說「記到記事本：……」，或按右上角 ＋。'));
+  u += '<span class="sec">接下來三週</span>' + (up.length ? '<div class="list">' + up.map(e => evRow(e)).join('') + '</div>' : empty('三週內沒有排程', '在跟 Muse 的對話裡說「記到記事本：……」，或按右上角 ＋。'));
   $('#up-list').innerHTML = u;
 }
 
@@ -255,7 +255,7 @@ function rCal() {
 function rTodo() {
   $$('#to-seg button').forEach(b => b.classList.toggle('on', b.dataset.k === tk));
   const ts = S.todos.filter(t => tk === 'all' || (tk === 'done' ? t.done : !t.done)).sort(todoSort);
-  $('#to-list').innerHTML = ts.length ? ts.map(todoRow).join('') : empty(tk === 'done' ? '還沒有完成的待辦' : '沒有待辦事項', '在上面輸入框打字按 Enter，或跟 Claude 說「加到待辦：……」。');
+  $('#to-list').innerHTML = ts.length ? ts.map(todoRow).join('') : empty(tk === 'done' ? '還沒有完成的待辦' : '沒有待辦事項', '在上面輸入框打字按 Enter，或跟 Muse 說「加到待辦：……」。');
 }
 function rNotes() {
   const q = $('#no-q').value.trim().toLowerCase();
@@ -263,7 +263,7 @@ function rNotes() {
   setChips($('#no-filt'), cs.length > 1 ? cs : [], nf, 'data-nf');
   const ns = S.notes.filter(n => (nf === '全部' || n.course === nf) && (!q || [n.title, n.body, n.course, (n.tags || []).join(' ')].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
-  $('#no-list').innerHTML = ns.length ? ns.map(noteAcc).join('') : empty(q ? '找不到符合的筆記' : '還沒有筆記', '按右上角 ＋ 新增，或請 Claude 寫進來。');
+  $('#no-list').innerHTML = ns.length ? ns.map(noteAcc).join('') : empty(q ? '找不到符合的筆記' : '還沒有筆記', '按右上角 ＋ 新增，或請 Muse 寫進來。');
 }
 const ICOL = ['#479ffa', '#ff7a6b', '#4ebe96', '#ffa16c', '#e0a93a', '#f08aa0', '#8ea6e6', '#5ac8d8'];
 const icol = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ICOL[h % ICOL.length]; };
@@ -693,16 +693,12 @@ const QUICK = {'午餐': {cat: '三餐', item: '午餐'}, '晚餐': {cat: '三�
 $('#sp-quick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) editSpend(null, QUICK[b.dataset.q]); });
 $('#spx-add').onclick = () => editSpend();
 $('#tl-edit').onclick = () => { tlEdit = !tlEdit; rTools(); };
-// 重整＝請 Claude 現在手動彙整（平常只在每天早上 8 點的排程彙整；App 打開時只是讀最新資料）
-const NB_TRIG = 'trig_01YDZgnHZrgtUVL1c4C2a1N2';
+// 重整＝重新讀取資料；摘要由 Muse 每天早上自動彙整，想立刻更新就在 Muse 聊天叫它彙整
 $('#btn-refresh').onclick = () => {
-  openSheet(`<h2 style="margin:0">請 Claude 現在彙整？</h2>
-    <span class="note">會打開 Claude，按送出後 Claude 會讀學校信箱和玩課雲通知信（只看上次之後的新資料），更新行程並重寫今天的 Claude AI 摘要。完成後回到這裡就會看到。全部在雲端執行，電腦不用開。</span>
-    <button class="primary" id="rq-go">打開 Claude 請它彙整</button><button class="ghost" id="rq-load">只重新讀取資料</button>`);
-  $('#rq-go').onclick = () => {
-    const q = `請立刻執行我的排程任務「記事本每日彙整」（${NB_TRIG}），做一次手動彙整，完成後跟我說結果。`;
-    closeSheet(); window.open('https://claude.ai/new?q=' + encodeURIComponent(q), '_blank');
-  };
+  openSheet(`<h2 style="margin:0">請 Muse 現在彙整？</h2>
+    <span class="note">Muse AI 摘要每天早上約 7:30 由 Muse 自動彙整（學校信、玩課雲公告、行程與交割）。想立刻更新的話，在 Muse 聊天跟我說「幫我彙整今天的摘要」，完成後回來按重新讀取就會看到。</span>
+    <button class="primary" id="rq-load">重新讀取資料</button><button class="ghost" id="rq-close">知道了</button>`);
+  $('#rq-close').onclick = closeSheet;
   $('#rq-load').onclick = () => { closeSheet(); loadWx(true); refresh(true); };
 };
 $('#no-q').addEventListener('input', rNotes);

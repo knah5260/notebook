@@ -1,6 +1,6 @@
 // 生活助理：資料存在自己 Google 雲端硬碟的一份試算表「我的記事本（App 資料）」
 // 登入方式沿用韭菜紀錄（導向式 Google 登入、drive.file 權限：App 只看得到自己建立的檔案）
-// Claude 會直接在這份試算表新增、修改列，所以每次寫入前都先重新讀一次，用 id 找到那一列再改，不會蓋掉 Claude 剛寫的東西
+// Muse 會直接在這份試算表新增、修改列，所以每次寫入前都先重新讀一次，用 id 找到那一列再改，不會蓋掉 Muse 剛寫的東西
 (function () {
   'use strict';
   const CLIENT_ID = window.NB_CLIENT_ID || '';
@@ -146,13 +146,13 @@
       {range: '摘要!A1', values: [SHEETS.brief.head]},
       {range: '設定!A1', values: [SHEETS.prefs.head]},
       {range: '說明!A1', values: [
-        ['這份試算表由「生活助理」App 建立，存你的行程、筆記和工具連結。Claude 也會直接在這裡新增、修改列。'],
-        ['格式（Claude 寫入時照這個）：每列一筆，第一欄 id 要獨一無二（例如 c-20261210-1）。'],
-        ['行程：日期 YYYY-MM-DD；時間 HH:MM 或留空＝整天；類型＝作業／考試／課程／活動／公告／股票／其他；完成＝TRUE 或 FALSE；來源＝手動、Claude、Gmail 等。'],
+        ['這份試算表由「生活助理」App 建立，存你的行程、筆記和工具連結。Muse 也會直接在這裡新增、修改列。'],
+        ['格式（Muse 寫入時照這個）：每列一筆，第一欄 id 要獨一無二（例如 c-20261210-1）。'],
+        ['行程：日期 YYYY-MM-DD；時間 HH:MM 或留空＝整天；類型＝作業／考試／課程／活動／公告／股票／其他；完成＝TRUE 或 FALSE；來源＝手動、Muse、Gmail 等。'],
         ['筆記：標籤用逗號分隔；置頂＝TRUE 或 FALSE。工具：網址要 https 開頭。更新時間＝毫秒時間戳記。'],
         ['待辦：期限 YYYY-MM-DD 或空白；完成、重要＝TRUE 或 FALSE。'],
         ['工具＝App 裡的捷徑（圖示是縮小過的 JPEG data URL）。記帳：日期 YYYY-MM-DD、類別＝三餐／交通／飲料／房租／日用／其他、金額為數字。'],
-        ['摘要：Claude 每天寫一則，id＝brief-YYYY-MM-DD；內容用「## 標題」分段。'],
+        ['摘要：Muse 每天寫一則，id＝brief-YYYY-MM-DD；內容用「## 標題」分段。'],
         ['不要改分頁名稱、不要刪第一列標題。']]}]}});
     return f.id;
   }
@@ -193,7 +193,7 @@
     return out;
   }
   function cached() { try { return JSON.parse(LS.get(CK) || 'null'); } catch (e) { return null; } }
-  async function rowOf(k, id) {   // 寫入前重新找這筆在第幾列（Claude 可能剛新增過）
+  async function rowOf(k, id) {   // 寫入前重新找這筆在第幾列（Muse 可能剛新增過）
     const F = await findFile();
     const r = await gapi('https://sheets.googleapis.com/v4/spreadsheets/' + F.id + '/values/' + encodeURIComponent(SHEETS[k].name + '!A2:A'), {file: true});
     const ids = (r.values || []).map(x => String(x[0] || ''));

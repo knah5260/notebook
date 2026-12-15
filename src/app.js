@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.4.3';
+const APP_VERSION = '2.4.4';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -2045,4 +2045,64 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
       }, 6000);
     };
   }
+})();
+
+
+// v2.4.4 開啟時版面亂跳修正：打卡/預覽卡預置、卡片高度記憶、天氣快取先渲染
+(function () {
+  var stack = document.getElementById('td-stack');
+  if (!stack) return;
+  // 1) 打卡/明日預覽卡先放進 DOM（原本 render 時才插入最上方，把整頁往下推）
+  if (!document.getElementById('ck-card')) {
+    var ck = document.createElement('div');
+    ck.className = 'card col'; ck.id = 'ck-card'; ck.dataset.sec = 'checkin';
+    ck.style.gap = '10px';
+    ck.innerHTML = '<div class="row"><b class="nb-ct">早晚打卡</b></div><span class="note">載入中…</span>';
+    stack.insertBefore(ck, stack.firstChild);
+  }
+  if (!document.getElementById('pv-card')) {
+    var pv = document.createElement('div');
+    pv.className = 'card col'; pv.id = 'pv-card'; pv.dataset.sec = 'preview';
+    pv.style.gap = '8px'; pv.style.display = 'none';
+    stack.insertBefore(pv, document.getElementById('ck-card').nextSibling);
+  }
+  // 2) 記住上次各卡實際高度，下次開啟先撐好，資料填入時不再跳
+  var KEY = 'nbCardH', saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  var ids = ['ck-card', 'pv-card', 'wx', 'br-card', 'st-card', 'sp-card'];
+  ids.forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el && saved[id] > 40) el.style.minHeight = saved[id] + 'px';
+  });
+  var saveT = 0;
+  function saveH() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () {
+      var o = {};
+      ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el && el.style.display !== 'none' && el.offsetHeight > 40) o[id] = el.offsetHeight;
+      });
+      try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+    }, 600);
+  }
+  try { new MutationObserver(saveH).observe(stack, {childList: true, subtree: true, characterData: true}); } catch (e) {}
+  setTimeout(saveH, 4000);
+  // 3) 天氣先用上次快取渲染，背景更新（原本每次開啟都從「天氣載入中…」長高）
+  try {
+    var wxc = JSON.parse(localStorage.getItem('nbWxCache') || 'null');
+    if (wxc && wxc.current && typeof renderWx === 'function' && !wxData) {
+      wxData = wxc; wxAt = 0; renderWx();
+    }
+  } catch (e) {}
+  var tries = 0, iv = setInterval(function () {
+    tries++;
+    try {
+      if (wxData && wxData.current && wxAt) {
+        localStorage.setItem('nbWxCache', JSON.stringify(wxData));
+        clearInterval(iv);
+      }
+    } catch (e) { clearInterval(iv); }
+    if (tries > 40) clearInterval(iv);
+  }, 1000);
 })();

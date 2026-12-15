@@ -511,3 +511,27 @@ body[data-wxkind="sun"] .nb-pet2 img.pk-img{filter:brightness(1.05) saturate(1.0
 @media (min-width:1440px){
   .view,.page{padding-right:calc(48px + env(safe-area-inset-right,0px))}
 }
+
+/* ===== v2.4.4 開啟時版面亂跳修正 =====
+   根因：(1) #app 高度靠 JS 在大檔案尾端才加 nb-sa/--appH，第一幀高度不足，
+   絕對定位的底部導航列先偏高、之後才落到底部；(2) 天氣卡載入前只有一行字
+   （min-height 200px），資料到齊後暴增到約 396px；打卡卡由 JS 後插入最上方；
+   摘要/交割卡內容由空變滿，整頁多次 reflow。
+   修法：head 內嵌小 script 第一幀就定好 --appH；各卡預留骨架最小高度；
+   打卡/預覽卡預先置入 DOM；進場動畫只淡入不位移。 */
+html{background:#2c3a63}
+#app{height:100dvh}
+.nb-wx{min-height:396px}
+#br-card{min-height:184px}
+#ck-card{min-height:196px}
+#pv-card{min-height:120px}
+#sp-card{min-height:176px}
+#st-card{min-height:96px}
+#td-ev,#td-todo{min-height:44px}
+.st-in{transform:none}
+@media (min-width:1024px){
+  .nb-wx{min-height:426px}
+}
+@media (min-width:1440px){
+  .nb-wx{min-height:444px}
+}

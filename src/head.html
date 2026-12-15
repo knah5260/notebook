@@ -12,6 +12,14 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
+<script>/* v2.4.4 啟動定位：主畫面 App 第一幀就用螢幕實際高度，避免導航列先偏高再落下 */
+(function(){try{var sa=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+if(sa&&( /iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1)){
+var r=document.documentElement;r.classList.add('nb-sa');
+var land=matchMedia('(orientation: landscape)').matches;
+r.style.setProperty('--appH',Math.max(innerHeight,land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height))+'px');}}catch(e){}})();
+</script>
+<style>html{background:#2c3a63}</style>
 <title>生活助理</title>
 <meta name="description" content="生活助理：行事曆、待辦、筆記、記帳、工具箱，資料存在自己的 Google 試算表">
 <meta property="og:title" content="生活助理">

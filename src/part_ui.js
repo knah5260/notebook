@@ -155,6 +155,7 @@ $('#th-list').addEventListener('click', e => { const b = e.target.closest('[data
 function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
 $('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
 const CHANGELOG = [
+  ['2.4.4', '2026-12-15', ['修開啟時卡片亂跳與底部導航列先偏高再落下：第一幀就定好畫面高度、卡片預留骨架高度、打卡卡預先定位、天氣先用上次快取渲染']],
   ['2.4.3', '2026-12-12', ['App 正式改名為「生活助理」（原「我的記事本」）：標題、主畫面名稱、側邊欄與關於頁同步更名，網址與資料不變']],
   ['2.4.2', '2026-12-11', ['修 iPad 橫放桌面版頂部被狀態列霧層遮住：標題與側邊欄頂部加上 safe-area 上距，Mac 與手機版不受影響']],
   ['2.4.1', '2026-12-11', ['桌面版修側邊欄與篩選列被液態玻璃拉成巨型膠囊，選中狀態更清楚', '工具箱工具在桌面滿版開啟，加載入中提示；載入逾時（可能被網站拒絕嵌入）顯示提示卡與瀏覽器開啟按鈕']],

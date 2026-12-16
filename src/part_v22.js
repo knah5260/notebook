@@ -82,17 +82,17 @@ closePage = function () { if (pageCur === 'web') setTimeout(() => { if (pageCur 
 // ---------- 內建工具：我的課表（115-2 初選，來源 2026-12-16 學校選課信；改課改這裡）----------
 // d: 星期 1=一..5=五；p: 節次陣列；初選不代表選上，通識為志願待分發
 const SCHED = [
-  {name:'運動技能與涵養（初級羽球）', cls:'體必一B', type:'必修', cr:1, d:1, p:[3,4], room:'體育館', c:'#4ebe96'},
-  {name:'英文（二）', cls:'化科A班', type:'必修', cr:2, d:1, p:[5,6], room:'思源416', c:'#479ffa'},
-  {name:'會計學（一）', cls:'財工一A', type:'必修', cr:3, d:1, p:[7,8,9], room:'靜安253', c:'#ff7a6b'},
-  {name:'無人機操作實務', cls:'財工一A', type:'選修', cr:3, d:2, p:[2,3,4], room:'一研102', c:'#ffa16c'},
-  {name:'商業軟體數據分析', cls:'財工一A', type:'選修', cr:3, d:2, p:[5,6], room:'一研101', c:'#e0a93a'},
-  {name:'閱讀與書寫（二）', cls:'閱讀與書寫一Dh', type:'必修', cr:2, d:2, p:[7,8], room:'伯鐸417', c:'#f08aa0'},
-  {name:'商用數學（二）', cls:'財工一A', type:'必修', cr:3, d:3, p:[2,3,4], room:'靜安421', c:'#8ea6e6'},
-  {name:'經濟學（二）', cls:'財工一A', type:'選修', cr:3, d:3, p:[5,6,7], room:'靜安151', c:'#5ac8d8'},
-  {name:'商業軟體數據分析', cls:'財工一A', type:'選修', cr:3, d:3, p:[8], room:'一研101', c:'#e0a93a'},
-  {name:'通識（志願序，待公布）', cls:'', type:'通識', cr:0, d:4, p:[3,4], room:'', c:'#b39ddb'},
-  {name:'人工智慧簡介', cls:'財工一A', type:'選修', cr:2, d:5, p:[3,4], room:'一研101', c:'#66bb6a'},
+  {name:'運動技能與涵養（初級羽球）', cls:'體必一B', type:'必修', cr:1, d:1, p:[3,4], room:'體育館', c:'#1f9d74'},
+  {name:'英文（二）', cls:'化科A班', type:'必修', cr:2, d:1, p:[5,6], room:'思源416', c:'#2477d6'},
+  {name:'會計學（一）', cls:'財工一A', type:'必修', cr:3, d:1, p:[7,8,9], room:'靜安253', c:'#dd4f3f'},
+  {name:'無人機操作實務', cls:'財工一A', type:'選修', cr:3, d:2, p:[2,3,4], room:'一研102', c:'#dd7434'},
+  {name:'商業軟體數據分析', cls:'財工一A', type:'選修', cr:3, d:2, p:[5,6], room:'一研101', c:'#b97f10'},
+  {name:'閱讀與書寫（二）', cls:'閱讀與書寫一Dh', type:'必修', cr:2, d:2, p:[7,8], room:'伯鐸417', c:'#cf5573'},
+  {name:'商用數學（二）', cls:'財工一A', type:'必修', cr:3, d:3, p:[2,3,4], room:'靜安421', c:'#5f7cc4'},
+  {name:'經濟學（二）', cls:'財工一A', type:'選修', cr:3, d:3, p:[5,6,7], room:'靜安151', c:'#178fa3'},
+  {name:'商業軟體數據分析', cls:'財工一A', type:'選修', cr:3, d:3, p:[8], room:'一研101', c:'#b97f10'},
+  {name:'通識（志願序，待公布）', cls:'', type:'通識', cr:0, d:4, p:[3,4], room:'', c:'#5f6b7a'},
+  {name:'人工智慧簡介', cls:'財工一A', type:'選修', cr:2, d:5, p:[3,4], room:'一研101', c:'#379544'},
 ];
 const SCHED_T = {1:'08:10',2:'09:10',3:'10:10',4:'11:10',5:'13:10',6:'14:10',7:'15:10',8:'16:10',9:'17:10',10:'18:10',11:'19:10',12:'20:10'};
 function rSched() {
@@ -106,7 +106,7 @@ function rSched() {
       const x = SCHED.find(s => s.d === d && s.p[0] === p);
       if (!x) { h += `<td class="${todayD === d ? 'on' : ''}"></td>`; continue; }
       x.p.slice(1).forEach(q => skip.add(d + '-' + q));
-      h += `<td rowspan="${x.p.length}" class="${todayD === d ? 'on' : ''}"><div class="nb-scc" style="background:color-mix(in srgb,${x.c} 18%,transparent);border-color:color-mix(in srgb,${x.c} 45%,transparent)"><b>${esc(x.name)}</b><span>${esc(x.room)}</span></div></td>`;
+      h += `<td rowspan="${x.p.length}" class="${todayD === d ? 'on' : ''}"><div class="nb-scc${x.cr?'':' ge'}" style="background:${x.c};border-color:${x.cr?x.c:'rgba(255,255,255,.55)'}"><b>${esc(x.name)}</b><span>${esc(x.room)}</span></div></td>`;
     }
     h += '</tr>';
   }

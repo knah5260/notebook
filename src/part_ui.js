@@ -155,6 +155,7 @@ $('#th-list').addEventListener('click', e => { const b = e.target.closest('[data
 function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
 $('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
 const CHANGELOG = [
+  ['2.4.9', '2026-12-16', ['我的課表配色：沒課的空格不再有底色、完全融入背景（今天只標星期文字）；課程卡改實心顏色白字，不再半透明；通識留位子改灰色實心虛線框']],
   ['2.4.8', '2026-12-16', ['我的課表格子文字置中：課名與教室都置中，課名換行時每行字數平均分配，不會一行塞滿、下一行只剩一個字']],
   ['2.4.7', '2026-12-16', ['我的課表手機版改一頁寬看完：週一到週五五欄等寬塞進螢幕、不用左右滑，字體與格距縮小，課名完整顯示；桌面版維持撐滿大字']],
   ['2.4.6', '2026-12-16', ['工具箱新增「我的課表」：115-2 初選 10 門課週課表（週一到週五、節次時間、教室、顏色區分），通識先留位子待公布；今天是星期幾會自動標示']],

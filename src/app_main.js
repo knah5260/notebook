@@ -272,9 +272,10 @@ function rTools() {
   $('#tl-edit').textContent = tlEdit ? '完成' : '編輯';
   $('#tl-hint').textContent = tlEdit ? '點一下修改名稱、網址、圖示，或刪除。' : '點一下直接打開。按「編輯」可以修改、換圖示或新增捷徑。';
   const ts = [...S.tools].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  $('#tl-list').innerHTML = ts.length ? ts.map(t => { const u = safeUrl(t.url), inner = icoHtml(t) + `<span class="nm">${esc(t.name)}</span>`;
-    return tlEdit || !(u || t.url === 'nb:pw') ? `<button class="nb-sc ${tlEdit ? 'ed' : ''}" data-tool="${esc(t.id)}">${inner}</button>` : `<button class="nb-sc" data-open="${esc(t.id)}">${inner}</button>`; }).join('')
-    : `<div style="grid-column:1/-1">${empty('還沒有捷徑', '按右上角 ＋ 加入常用的網站。')}</div>`;
+  const schedCard = `<button class="nb-sc" data-sched="1"><span class="nb-ico" style="color:#479ffa;background:color-mix(in srgb,#479ffa 16%,transparent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M3 14h18M9 4v17M15 4v17"/></svg></span><span class="nm">我的課表</span></button>`;
+  $('#tl-list').innerHTML = schedCard + (ts.length ? ts.map(t => { const u = safeUrl(t.url), inner = icoHtml(t) + `<span class="nm">${esc(t.name)}</span>`;
+    return tlEdit || !(u || t.url === 'nb:pw' || t.url === 'nb:sched' || t.url === 'nb:sched' || t.url === 'nb:sched') ? `<button class="nb-sc ${tlEdit ? 'ed' : ''}" data-tool="${esc(t.id)}">${inner}</button>` : `<button class="nb-sc" data-open="${esc(t.id)}">${inner}</button>`; }).join('')
+    : '');
 }
 function render() {
   if (current === 'today') rToday(); else if (current === 'cal') rCal(); else if (current === 'todo') rTodo(); else if (current === 'notes') rNotes(); else if (current === 'tools') rTools();

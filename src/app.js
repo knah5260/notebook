@@ -1,5 +1,5 @@
 // ---------- 共用（照韭菜紀錄）----------
-const APP_VERSION = '2.4.5';
+const APP_VERSION = '2.4.6';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -369,9 +369,10 @@ function rTools() {
   $('#tl-edit').textContent = tlEdit ? '完成' : '編輯';
   $('#tl-hint').textContent = tlEdit ? '點一下修改名稱、網址、圖示，或刪除。' : '點一下直接打開。按「編輯」可以修改、換圖示或新增捷徑。';
   const ts = [...S.tools].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  $('#tl-list').innerHTML = ts.length ? ts.map(t => { const u = safeUrl(t.url), inner = icoHtml(t) + `<span class="nm">${esc(t.name)}</span>`;
-    return tlEdit || !(u || t.url === 'nb:pw') ? `<button class="nb-sc ${tlEdit ? 'ed' : ''}" data-tool="${esc(t.id)}">${inner}</button>` : `<button class="nb-sc" data-open="${esc(t.id)}">${inner}</button>`; }).join('')
-    : `<div style="grid-column:1/-1">${empty('還沒有捷徑', '按右上角 ＋ 加入常用的網站。')}</div>`;
+  const schedCard = `<button class="nb-sc" data-sched="1"><span class="nb-ico" style="color:#479ffa;background:color-mix(in srgb,#479ffa 16%,transparent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M3 14h18M9 4v17M15 4v17"/></svg></span><span class="nm">我的課表</span></button>`;
+  $('#tl-list').innerHTML = schedCard + (ts.length ? ts.map(t => { const u = safeUrl(t.url), inner = icoHtml(t) + `<span class="nm">${esc(t.name)}</span>`;
+    return tlEdit || !(u || t.url === 'nb:pw' || t.url === 'nb:sched' || t.url === 'nb:sched' || t.url === 'nb:sched') ? `<button class="nb-sc ${tlEdit ? 'ed' : ''}" data-tool="${esc(t.id)}">${inner}</button>` : `<button class="nb-sc" data-open="${esc(t.id)}">${inner}</button>`; }).join('')
+    : '');
 }
 function render() {
   if (current === 'today') rToday(); else if (current === 'cal') rCal(); else if (current === 'todo') rTodo(); else if (current === 'notes') rNotes(); else if (current === 'tools') rTools();
@@ -1148,6 +1149,9 @@ const isSheet = u => /^https:\/\/docs\.google\.com\/spreadsheets\//.test(u);
 function openTool(t) {
   const u = String(t.url || '').trim();
   if (u === 'nb:pw') { pwInit(); openPage('pw'); return; }
+  if (u === 'nb:sched') { rSched(); openPage('sched'); return; }
+  if (u === 'nb:sched') { rSched(); openPage('sched'); return; }
+  if (u === 'nb:sched') { rSched(); openPage('sched'); return; }
   if (isSheet(u)) { openSheetApp(u); return; }
   if (/^https:\/\/(outlook\.office\.com|outlook\.live\.com)\//.test(u)) { openScheme('ms-outlook://', u); return; }   // Outlook 不能嵌在別的網頁裡，直接開 Outlook App
   const s = safeUrl(u); if (!s) return;
@@ -1175,6 +1179,46 @@ $('#tl-list').addEventListener('click', e => {
 $('#web-out').onclick = () => { const u = $('#web-x').dataset.url; if (u) window.open(u, '_blank'); };
 const _closePage = closePage;
 closePage = function () { if (pageCur === 'web') setTimeout(() => { if (pageCur !== 'web') $('#web-f').src = 'about:blank'; }, 400); _closePage(); };
+
+// ---------- 內建工具：我的課表（115-2 初選，來源 2026-12-16 學校選課信；改課改這裡）----------
+// d: 星期 1=一..5=五；p: 節次陣列；初選不代表選上，通識為志願待分發
+const SCHED = [
+  {name:'運動技能與涵養（初級羽球）', cls:'體必一B', type:'必修', cr:1, d:1, p:[3,4], room:'體育館', c:'#4ebe96'},
+  {name:'英文（二）', cls:'化科A班', type:'必修', cr:2, d:1, p:[5,6], room:'思源416', c:'#479ffa'},
+  {name:'會計學（一）', cls:'財工一A', type:'必修', cr:3, d:1, p:[7,8,9], room:'靜安253', c:'#ff7a6b'},
+  {name:'無人機操作實務', cls:'財工一A', type:'選修', cr:3, d:2, p:[2,3,4], room:'一研102', c:'#ffa16c'},
+  {name:'商業軟體數據分析', cls:'財工一A', type:'選修', cr:3, d:2, p:[5,6], room:'一研101', c:'#e0a93a'},
+  {name:'閱讀與書寫（二）', cls:'閱讀與書寫一Dh', type:'必修', cr:2, d:2, p:[7,8], room:'伯鐸417', c:'#f08aa0'},
+  {name:'商用數學（二）', cls:'財工一A', type:'必修', cr:3, d:3, p:[2,3,4], room:'靜安421', c:'#8ea6e6'},
+  {name:'經濟學（二）', cls:'財工一A', type:'選修', cr:3, d:3, p:[5,6,7], room:'靜安151', c:'#5ac8d8'},
+  {name:'商業軟體數據分析', cls:'財工一A', type:'選修', cr:3, d:3, p:[8], room:'一研101', c:'#e0a93a'},
+  {name:'通識（志願序，待公布）', cls:'', type:'通識', cr:0, d:4, p:[3,4], room:'', c:'#b39ddb'},
+  {name:'人工智慧簡介', cls:'財工一A', type:'選修', cr:2, d:5, p:[3,4], room:'一研101', c:'#66bb6a'},
+];
+const SCHED_T = {1:'08:10',2:'09:10',3:'10:10',4:'11:10',5:'13:10',6:'14:10',7:'15:10',8:'16:10',9:'17:10',10:'18:10',11:'19:10',12:'20:10'};
+function rSched() {
+  const days = ['一','二','三','四','五'], maxP = Math.max(...SCHED.flatMap(x => x.p)), todayD = (new Date().getDay() + 6) % 7 + 1;
+  let h = '<div class="nb-sched"><table><thead><tr><th class="nb-scp">節</th>' + days.map((d, i) => `<th class="${todayD === i + 1 ? 'on' : ''}">週${d}</th>`).join('') + '</tr></thead><tbody>';
+  const skip = new Set();
+  for (let p = 1; p <= maxP; p++) {
+    h += `<tr><td class="nb-scp"><b>${p}</b><span>${SCHED_T[p] || ''}</span></td>`;
+    for (let d = 1; d <= 5; d++) {
+      if (skip.has(d + '-' + p)) continue;
+      const x = SCHED.find(s => s.d === d && s.p[0] === p);
+      if (!x) { h += `<td class="${todayD === d ? 'on' : ''}"></td>`; continue; }
+      x.p.slice(1).forEach(q => skip.add(d + '-' + q));
+      h += `<td rowspan="${x.p.length}" class="${todayD === d ? 'on' : ''}"><div class="nb-scc" style="background:color-mix(in srgb,${x.c} 18%,transparent);border-color:color-mix(in srgb,${x.c} 45%,transparent)"><b>${esc(x.name)}</b><span>${esc(x.room)}</span></div></td>`;
+    }
+    h += '</tr>';
+  }
+  h += '</tbody></table></div>';
+  const seen = new Set(), list = SCHED.filter(x => { const k = x.name + x.d; if (seen.has(x.name)) return false; seen.add(x.name); return true; });
+  const total = list.reduce((a, x) => a + x.cr, 0);
+  h += `<span class="note" style="padding:0 4px">115 學年度第 2 學期初選 ${list.length - 1} 門課、${total} 學分，另有通識志願序待公布（初選不代表選上，以教務處公告為準）。</span>`;
+  h += '<div class="card col" style="gap:10px">' + SCHED.map(x => `<div class="nb-scl"><span class="nb-scd" style="background:${x.c}"></span><div class="col" style="gap:2px;min-width:0;flex:1"><b>${esc(x.name)}</b><span class="lbl">週${days[x.d - 1]} 第${x.p.join('、')}節 ${x.room ? ' · ' + esc(x.room) : ''}${x.cls ? ' · ' + esc(x.cls) : ''}${x.cr ? ' · ' + esc(x.type) + ' ' + x.cr + ' 學分' : ''}</span>${x.note ? `<span class="lbl" style="line-height:1.6">${esc(x.note)}</span>` : ''}</div></div>`).join('') + '</div>';
+  $('#sched-body').innerHTML = h;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-sched]')) { rSched(); openPage('sched'); } });
 
 // ---------- 內建工具：帳密整理（原本在 Claude 的帳密整理工具，搬進 App 直接用）----------
 const PW_DICT = {Beldum: '鐵啞鈴', Ralts: '拉魯拉絲', Magikarp: '鯉魚王', Pikachu: '皮卡丘', Eevee: '伊布', Charmander: '小火龍', Meowth: '喵喵', Sprigatito: '新葉喵', Growlithe: '卡蒂狗', Abra: '凱西', Hitmonlee: '飛腿郎', Hitmonchan: '快拳郎', Rhyhorn: '獨角犀牛', Electabuzz: '電擊獸', Magmar: '鴨嘴火獸', Pidgey: '波波', Hoothoot: '咕咕', Shuckle: '壺壺', Sneasel: '狃拉', Hitmontop: '戰舞郎', Trapinch: '大顎蟻', Feebas: '醜醜魚', Spheal: '海豹球', Combee: '三蜜蜂', Roggenrola: '石丸子', Woobat: '滾滾蝙蝠', Cottonee: '木棉球', Deino: '單首龍', Inkay: '好啦魷', Bounsweet: '甜竹竹', Drampa: '老翁龍', Grookey: '敲音猴', Scorbunny: '炎兔兒', Sobble: '淚眼蜥', Sizzlipede: '燒火蚣', Hatenna: '迷布莉姆', Duraludon: '鋁鋼龍', Wailmer: '吼吼鯨', Toxel: '電音嬰', Toxtricity: '顫弦蠑螈', Rookidee: '稚山雀', Latios: '拉帝歐斯', Latias: '拉帝亞斯', Garchomp: '烈咬陸鯊', Dragapult: '多龍巴魯托'};

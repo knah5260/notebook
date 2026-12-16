@@ -155,6 +155,7 @@ $('#th-list').addEventListener('click', e => { const b = e.target.closest('[data
 function rHome() { const o = homeSet(); $('#hs-form').innerHTML = HOME.map(([k, n]) => `<label><span>${n}</span><span class="sw"><input type="checkbox" data-hs="${k}" role="switch" ${o[k] ? 'checked' : ''}><span></span></span></label>`).join(''); }
 $('#hs-form').addEventListener('change', e => { const k = e.target.dataset.hs; if (!k) return; const o = homeSet(); o[k] = e.target.checked; try { localStorage.setItem('nbHome', JSON.stringify(o)); } catch (x) {} render(); });
 const CHANGELOG = [
+  ['2.4.6', '2026-12-16', ['工具箱新增「我的課表」：115-2 初選 10 門課週課表（週一到週五、節次時間、教室、顏色區分），通識先留位子待公布；今天是星期幾會自動標示']],
   ['2.4.5', '2026-12-15', ['摘要改由 Muse 彙整：「Claude AI 摘要」改名「Muse AI 摘要」，每天早上約 7:30 自動彙整學校信、玩課雲公告、行程與交割；右上角重整改為重新讀取資料，想立刻彙整在 Muse 聊天說一聲']],
   ['2.4.4', '2026-12-15', ['修開啟時卡片亂跳與底部導航列先偏高再落下：第一幀就定好畫面高度、卡片預留骨架高度、打卡卡預先定位、天氣先用上次快取渲染']],
   ['2.4.3', '2026-12-12', ['App 正式改名為「生活助理」（原「我的記事本」）：標題、主畫面名稱、側邊欄與關於頁同步更名，網址與資料不變']],

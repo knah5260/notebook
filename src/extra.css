@@ -535,3 +535,20 @@ html{background:#2c3a63}
 @media (min-width:1440px){
   .nb-wx{min-height:444px}
 }
+
+/* ===== v2.4.6 我的課表 ===== */
+.nb-sched{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:16px}
+.nb-sched table{border-collapse:separate;border-spacing:4px;width:100%;min-width:560px;table-layout:fixed}
+.nb-sched th{font-size:14px;padding:6px 2px;color:var(--mut)}
+.nb-sched th.on{color:var(--acc)}
+.nb-sched td{vertical-align:top;height:56px;padding:0}
+.nb-sched td.on{background:color-mix(in srgb,var(--acc) 6%,transparent);border-radius:10px}
+.nb-scp{width:44px;text-align:center;color:var(--mut)}
+.nb-scp b{display:block;font-size:14px;color:var(--tx)}
+.nb-scp span{font-size:10px}
+.nb-scc{height:100%;min-height:52px;border:1px solid;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:2px;box-sizing:border-box}
+.nb-scc b{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
+.nb-scc span{font-size:11px;color:var(--mut)}
+.nb-scl{display:flex;gap:10px;align-items:flex-start}
+.nb-scd{width:12px;height:12px;border-radius:4px;margin-top:4px;flex-shrink:0}
+@media (min-width:1024px){.nb-sched table{min-width:0}.nb-scc b{font-size:14px}}
